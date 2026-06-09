@@ -1,4 +1,8 @@
 ﻿<Solution>
   <Project Path="Assembly-CSharp-Editor.csproj" />
+  <Project Path="Spellships.PlayMode.Tests.csproj" />
+  <Project Path="Spellships.csproj" />
+  <Project Path="Spellships.Editor.csproj" />
+  <Project Path="Spellships.EditMode.Tests.csproj" />
   <Project Path="Assembly-CSharp.csproj" />
 </Solution>

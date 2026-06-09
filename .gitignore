@@ -105,3 +105,8 @@ InitTestScene*.unity*
 
 # Auto-generated scenes by play mode tests
 /[Aa]ssets/[Ii]nit[Tt]est[Ss]cene*.unity*
+
+# Claude Code / Unity tooling outputs (test results, headless logs).
+# Note: .claude/settings.json, .mcp.json, CLAUDE.md, .editorconfig and Tools/*.ps1
+# are intentionally tracked and shared via the repo.
+/Tools/results/

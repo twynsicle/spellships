@@ -1,0 +1,61 @@
+# Spellships — Claude Code project guide
+
+Spellships is an early-stage **Unity 6 (6000.4.10f1)** game using the **Universal Render Pipeline (URP)**, the new **Input System**, and the **multiplayer-center** package. The codebase is young — much of the structure below is scaffolding meant to grow.
+
+## Where code lives
+
+| Path | Assembly | Purpose |
+| --- | --- | --- |
+| `Assets/Scripts/` | `Spellships` | Runtime gameplay code. New gameplay scripts go here. |
+| `Assets/Scripts/Editor/` | `Spellships.Editor` | Editor-only tooling (e.g. `BuildScript.cs`). |
+| `Assets/Tests/EditMode/` | `Spellships.EditMode.Tests` | Fast pure-C# tests (`[Test]`). |
+| `Assets/Tests/PlayMode/` | `Spellships.PlayMode.Tests` | In-runtime tests (`[UnityTest]`). |
+| `Assets/Scenes/` | — | Scenes (`SampleScene.unity`). |
+| `Assets/Settings/` | — | URP render pipeline assets (PC + Mobile). |
+| `Assets/TutorialInfo/` | default | Leftover template content; ignore / safe to remove later. |
+
+Put new gameplay code under `Assets/Scripts/` so it joins the `Spellships` assembly and is reachable from the test assemblies. Root namespace is `Spellships`.
+
+## Conventions
+
+- **Data-driven design**: prefer `ScriptableObject` config assets, and JSON/CSV balance files for tuning values, so gameplay numbers are text-editable and diffable rather than buried in scenes/prefabs.
+- Keep `MonoBehaviour` components small and single-purpose.
+- Match the surrounding code's style; `.editorconfig` at the repo root defines formatting (4-space indent, LF line endings).
+
+## Editing rules for agents
+
+- **Safe to edit directly**: C# scripts, UXML/USS, `.asmdef` files, and ScriptableObject `.asset` YAML.
+- **Do NOT hand-edit** scene (`.unity`) / prefab (`.prefab`) wiring or `.meta` GUIDs by hand — the YAML is GUID-linked and easy to corrupt. Use the **Unity MCP** for scene/prefab/component/GameObject work (it talks to the live Editor), or describe the change and leave it for the user.
+- After creating new `.cs`/`.asmdef` files, Unity must import them to generate `.meta` files — see "Validate your changes".
+
+## Build, test, validate
+
+CLI helpers live in `Tools/` (PowerShell). **The Unity Editor must be CLOSED** when running these — `-batchmode` needs an exclusive lock on the project. If the Editor is open, either close it or use the **Unity MCP test runner** instead.
+
+```powershell
+Tools/run-tests.ps1 -Platform EditMode    # or PlayMode, or All
+Tools/compile.ps1                         # force a compile, capture errors
+Tools/build.ps1                           # headless StandaloneWindows64 build -> Build/
+```
+
+Results/logs are written to `Tools/results/` (gitignored). Tests output NUnit XML.
+
+Prefer the project skills as the entry points:
+- **`/unity-test`** — run tests and report pass/fail with failing test details.
+- **`/unity-validate`** — quick "does it compile + console errors?" check. Run after edits before claiming success.
+- **`/unity-build`** — produce a player build.
+
+## Documentation
+
+Use the **`context7` MCP** for current Unity 6 / package API docs before relying on memory — Unity 6 APIs and package versions move faster than training data.
+
+## MCP servers
+
+`.mcp.json` at the repo root declares the project's expected MCP servers; Claude Code will prompt to approve them on first run.
+
+- **`context7`** — fetches up-to-date library/API docs. Runs via `npx @upstash/context7-mcp@latest`, so Node.js must be on PATH.
+- **`unity-mcp`** — talks to the live Unity Editor for scene/prefab/GameObject work and the in-Editor test runner. Resolves to `%USERPROFILE%\.unity\relay\relay_win.exe`, which Unity installs when the Unity MCP package is enabled in the Editor. Windows-only as written; Mac/Linux users will need to swap to the platform-appropriate relay binary.
+
+## What needs a human
+
+Agents are strong on C#, UXML/USS, editor tooling, tests, and ScriptableObject data. They are **not** a substitute for human judgement on game-feel, animation, VFX, lighting, and visual layout / "is it fun". Flag those for the user rather than claiming them done.
