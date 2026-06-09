@@ -30,6 +30,16 @@ jobs:
         with:
           lfs: true
 
+      # The Unity AI Assistant package exists only for the in-Editor MCP / AI tooling on developer machines.
+      # CI doesn't need it, it can't use its AI entitlements and it pulls in a large AI/inference stack that slows the run.
+      # Strip it from the manifest before importing the project.
+      - name: Strip editor-only AI Assistant package
+        run: |
+          tmp="$(mktemp)"
+          jq 'del(.dependencies["com.unity.ai.assistant"])' Packages/manifest.json > "$tmp"
+          mv "$tmp" Packages/manifest.json
+          echo "Manifest after strip:" && cat Packages/manifest.json
+
       - name: Cache Library
         uses: actions/cache@v4
         with:

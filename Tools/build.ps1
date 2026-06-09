@@ -20,8 +20,12 @@ New-Item -ItemType Directory -Force -Path $resultsDir | Out-Null
 $log = Join-Path $resultsDir 'build.log'
 
 Write-Host "Building StandaloneWindows64 (this can take several minutes)..." -ForegroundColor Cyan
-& $unity -batchmode -quit -projectPath $projectRoot -executeMethod Spellships.Editor.BuildScript.Build -logFile $log
-$exit = $LASTEXITCODE
+$exit = Invoke-Unity -Unity $unity -Arguments @(
+    '-batchmode', '-quit',
+    '-projectPath', $projectRoot,
+    '-executeMethod', 'Spellships.Editor.BuildScript.Build',
+    '-logFile', $log
+)
 
 if ($exit -ne 0) {
     Write-Host "Build failed (exit $exit). See log: $log" -ForegroundColor Red

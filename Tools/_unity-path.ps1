@@ -25,6 +25,19 @@ Fix one of:
 "@
 }
 
+# Launches Unity and BLOCKS until it exits, returning the real process exit code.
+# This is required because Unity.exe is a GUI-subsystem executable: calling it with the
+# call operator (`& $unity ...`) does NOT wait — PowerShell returns immediately, $LASTEXITCODE
+# is empty, and any results file is checked before Unity has finished. Start-Process -Wait fixes that.
+function Invoke-Unity {
+    param(
+        [Parameter(Mandatory)][string]$Unity,
+        [Parameter(Mandatory)][string[]]$Arguments
+    )
+    $proc = Start-Process -FilePath $Unity -ArgumentList $Arguments -Wait -PassThru -NoNewWindow
+    return $proc.ExitCode
+}
+
 # Fails fast if the Unity Editor appears to have the project open (-batchmode needs an exclusive lock).
 function Assert-EditorClosed {
     param([Parameter(Mandatory)][string]$ProjectRoot)

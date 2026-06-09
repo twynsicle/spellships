@@ -34,8 +34,13 @@ foreach ($p in $platforms) {
     if (Test-Path $xml) { Remove-Item $xml -Force }
 
     Write-Host "Running $p tests (this can take a minute)..." -ForegroundColor Cyan
-    & $unity -runTests -batchmode -projectPath $projectRoot -testPlatform $p -testResults $xml -logFile $log
-    $exit = $LASTEXITCODE
+    $exit = Invoke-Unity -Unity $unity -Arguments @(
+        '-runTests', '-batchmode',
+        '-projectPath', $projectRoot,
+        '-testPlatform', $p,
+        '-testResults', $xml,
+        '-logFile', $log
+    )
 
     if (Test-Path $xml) {
         [xml]$doc = Get-Content $xml

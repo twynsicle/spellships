@@ -20,8 +20,11 @@ New-Item -ItemType Directory -Force -Path $resultsDir | Out-Null
 $log = Join-Path $resultsDir 'compile.log'
 
 Write-Host "Compiling project headlessly..." -ForegroundColor Cyan
-& $unity -batchmode -quit -projectPath $projectRoot -logFile $log
-$exit = $LASTEXITCODE
+$exit = Invoke-Unity -Unity $unity -Arguments @(
+    '-batchmode', '-quit',
+    '-projectPath', $projectRoot,
+    '-logFile', $log
+)
 
 # Surface compiler diagnostics from the log regardless of exit code.
 $errors = Select-String -Path $log -Pattern ': error CS', 'Compilation failed' -SimpleMatch -ErrorAction SilentlyContinue
