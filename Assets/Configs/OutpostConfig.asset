@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dd6d6aa6fe76b944ea53a55e85938746, type: 3}
+  m_Name: OutpostConfig
+  m_EditorClassIdentifier: Spellships::Spellships.Configs.OutpostConfig
+  enemyPrefab: {fileID: 5406810993338386979, guid: fb5b1809ff033524d9c20afb8ce907a3, type: 3}
+  spawnInterval: 3
+  maxAliveEnemies: 5
+  minSpawnRadius: 3
+  spawnRadius: 7

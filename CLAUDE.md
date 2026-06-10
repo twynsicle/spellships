@@ -47,7 +47,9 @@ Prefer the project skills as the entry points:
 
 ## Documentation
 
-Use the **`context7` MCP** for current Unity 6 / package API docs before relying on memory — Unity 6 APIs and package versions move faster than training data.
+- **Gameplay design docs live in `docs/`.** Start with [`docs/overview.md`](docs/overview.md) — read it before touching gameplay scripts, configs, or network wiring. Keep entries terse; the design docs are expected to grow (upgrades, ship types, etc.).
+- **Keep docs and code in sync (both ways).** When you change gameplay scripts, config assets, prefabs, or network wiring, update `docs/overview.md` in the *same* change — keep the script/config indexes accurate. When a doc and the code disagree, treat it as a bug to reconcile, not noise.
+- Use the **`context7` MCP** for current Unity 6 / package API docs before relying on memory — Unity 6 APIs and package versions move faster than training data.
 
 ## MCP servers
 
