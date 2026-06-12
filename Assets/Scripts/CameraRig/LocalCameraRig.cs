@@ -1,26 +1,31 @@
-using Unity.Cinemachine;
 using UnityEngine;
 
 namespace Spellships.CameraRig
 {
     /// <summary>
-    /// Points the scene's Cinemachine camera at this ship. Called only on the
-    /// local owner so each player's camera follows their own ship.
+    /// Owner-side hook that hands the local ship to the scene's
+    /// <see cref="ShipAimCamera"/> so the mouse-aimed turret camera follows the
+    /// player's own ship. Called only on the local owner from
+    /// <see cref="Ship.ShipMovementController"/>.
     /// </summary>
     public class LocalCameraRig : MonoBehaviour
     {
-        /// <summary>Makes the scene camera follow and look at this ship (3rd-person).</summary>
+        /// <summary>Targets the scene's aim camera at this ship.</summary>
         public void Activate()
         {
-            CinemachineCamera camera = FindFirstObjectByType<CinemachineCamera>();
+            ShipAimCamera camera = Camera.main != null ? Camera.main.GetComponent<ShipAimCamera>() : null;
             if (camera == null)
             {
-                Debug.LogWarning("LocalCameraRig: no CinemachineCamera found in the scene.");
+                camera = FindFirstObjectByType<ShipAimCamera>();
+            }
+
+            if (camera == null)
+            {
+                Debug.LogWarning("LocalCameraRig: no ShipAimCamera found in the scene.");
                 return;
             }
 
-            camera.Follow = transform;
-            camera.LookAt = transform;
+            camera.SetTarget(transform);
         }
     }
 }

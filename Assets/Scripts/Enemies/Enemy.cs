@@ -5,12 +5,13 @@ using UnityEngine;
 namespace Spellships.Enemies
 {
     /// <summary>
-    /// A spawned enemy unit ("add"). Registers with the server-side
-    /// <see cref="TargetRegistry"/> so ship weapons can target it, and tints its
-    /// renderer by team (green = friendly, red = enemy). Stationary for now;
-    /// seek/drift behaviour can be added here later.
+    /// A spawned enemy unit ("add"). Team identity and target registration now live
+    /// on the required <see cref="Combatant"/>; this component is purely
+    /// presentation — it tints its renderer by the combatant's team (green =
+    /// friendly, red = enemy). Stationary for now; seek/drift behaviour can be
+    /// added here later.
     /// </summary>
-    [RequireComponent(typeof(Health))]
+    [RequireComponent(typeof(Combatant))]
     public class Enemy : NetworkBehaviour
     {
         [Tooltip("Material used when this unit is on the Friendly team.")]
@@ -19,36 +20,22 @@ namespace Spellships.Enemies
         [Tooltip("Material used when this unit is on the Enemy team.")]
         [SerializeField] private Material enemyMaterial;
 
-        /// <summary>
-        /// Set by the spawner before <c>Spawn()</c>; copied into <see cref="Team"/>
-        /// in <see cref="OnNetworkSpawn"/>. Writing the NetworkVariable directly
-        /// before spawn warns, so we stage the value in this plain field instead.
-        /// </summary>
-        [System.NonSerialized] public Team InitialTeam;
+        private Combatant combatant;
 
-        /// <summary>This unit's side, written by the server on spawn.</summary>
-        public readonly NetworkVariable<Team> Team = new NetworkVariable<Team>();
+        private void Awake()
+        {
+            combatant = GetComponent<Combatant>();
+        }
 
         public override void OnNetworkSpawn()
         {
-            if (IsServer)
-            {
-                Team.Value = InitialTeam;
-                TargetRegistry.Register(this);
-            }
-
-            ApplyTeamMaterial(Team.Value);
-            Team.OnValueChanged += HandleTeamChanged;
+            ApplyTeamMaterial(combatant.Team.Value);
+            combatant.Team.OnValueChanged += HandleTeamChanged;
         }
 
         public override void OnNetworkDespawn()
         {
-            Team.OnValueChanged -= HandleTeamChanged;
-
-            if (IsServer)
-            {
-                TargetRegistry.Unregister(this);
-            }
+            combatant.Team.OnValueChanged -= HandleTeamChanged;
         }
 
         private void HandleTeamChanged(Team previous, Team current)

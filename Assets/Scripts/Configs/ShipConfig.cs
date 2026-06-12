@@ -32,5 +32,11 @@ namespace Spellships.Configs
         [Header("Durability")]
         [Tooltip("Maximum (and starting) health of the ship.")]
         public float maxHealth = 100f;
+
+        [Header("Abilities")]
+        [Tooltip("Special abilities on keys 1-4 (HUD slots 1-4); slot 0 is the " +
+            "auto-attack weapon. Order matches the keys. Swap/extend these assets to " +
+            "vary a ship's loadout or apply upgrades without code changes.")]
+        public AbilityConfig[] abilities;
     }
 }

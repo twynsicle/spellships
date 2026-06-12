@@ -21,6 +21,7 @@ namespace Spellships.Ship
         [SerializeField] private ShipConfig config;
 
         private Rigidbody body;
+        private AbilityController abilities;
         private ShipInputReader input;
         private ShipInputState currentInput;
 
@@ -33,6 +34,7 @@ namespace Spellships.Ship
         private void Awake()
         {
             body = GetComponent<Rigidbody>();
+            abilities = GetComponent<AbilityController>();
         }
 
         public override void OnNetworkSpawn()
@@ -87,7 +89,10 @@ namespace Spellships.Ship
             // A/D yaw the ship about its up axis.
             body.AddTorque(transform.up * (currentInput.Turn * config.turnTorque), ForceMode.Acceleration);
 
-            body.linearVelocity = Vector3.ClampMagnitude(body.linearVelocity, config.maxSpeed);
+            // The speed-boost ability raises the cap while active (server-decided,
+            // replicated to the owner); without it the multiplier is 1.
+            float speedMultiplier = abilities != null ? abilities.CurrentSpeedMultiplier : 1f;
+            body.linearVelocity = Vector3.ClampMagnitude(body.linearVelocity, config.maxSpeed * speedMultiplier);
         }
     }
 }

@@ -19,3 +19,8 @@ MonoBehaviour:
   linearDamping: 1.5
   angularDamping: 3
   maxHealth: 100
+  abilities:
+  - {fileID: 11400000, guid: b02c7bbc46dc3ae4ab910d5b523eda81, type: 2}
+  - {fileID: 11400000, guid: aed19dfc637aff344b1ff2d52e63463e, type: 2}
+  - {fileID: 11400000, guid: 2e99b9c61768b2d478b0561d09f8f6e6, type: 2}
+  - {fileID: 11400000, guid: f7047c8794ed93b4e8d76fbcd0404e3c, type: 2}

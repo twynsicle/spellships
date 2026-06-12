@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5ce10a48312cb724bb7299da81139991, type: 3}
+  m_Name: Ability_SpeedBoost
+  m_EditorClassIdentifier: Spellships::Spellships.Configs.AbilityConfig
+  type: 1
+  displayName: Speed Boost
+  keyLabel: 2
+  icon: {fileID: 0}
+  cooldown: 10
+  activeDuration: 5
+  projectilePrefab: {fileID: 0}
+  projectileSpeed: 18
+  projectileLifetime: 0.4
+  damage: 8
+  shotCount: 3
+  shotInterval: 0.5
+  arcHeight: 14
+  aoeRadius: 5
+  aoeDamage: 40
+  projectileCount: 30
+  speedMultiplier: 2
+  damageMultiplier: 0.5

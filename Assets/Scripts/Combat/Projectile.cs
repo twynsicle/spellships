@@ -1,4 +1,3 @@
-using Spellships.Enemies;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -6,8 +5,9 @@ namespace Spellships.Combat
 {
     /// <summary>
     /// A server-spawned projectile that flies in a straight line, damages the
-    /// first enemy it touches, and despawns on hit or after its lifetime. All
-    /// logic runs on the server; clients only see the replicated movement.
+    /// first opposing-team combatant it touches (ship, AD unit, or outpost), and
+    /// despawns on hit or after its lifetime. All logic runs on the server; clients
+    /// only see the replicated movement.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
     public class Projectile : NetworkBehaviour
@@ -53,15 +53,9 @@ namespace Spellships.Combat
                 return;
             }
 
-            Enemy enemy = other.GetComponentInParent<Enemy>();
-            if (enemy == null || enemy.Team.Value == firedBy)
+            if (!DamageResolver.TryDamage(other, firedBy, damage))
             {
-                return; // pass through allies
-            }
-
-            if (enemy.TryGetComponent(out Health health))
-            {
-                health.TakeDamage(damage);
+                return; // pass through allies and non-combatants
             }
 
             if (NetworkObject.IsSpawned)

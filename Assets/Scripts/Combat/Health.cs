@@ -19,11 +19,28 @@ namespace Spellships.Combat
         /// <summary>Raised on the server when health reaches zero, before despawn.</summary>
         public event Action<Health> OnDied;
 
+        // Server-only incoming-damage multiplier (1 = normal). The shield ability
+        // sets this below 1 while active; see AbilityController.
+        private float damageMultiplier = 1f;
+
         public override void OnNetworkSpawn()
         {
             if (IsServer)
             {
                 Current.Value = maxHealth;
+            }
+        }
+
+        /// <summary>
+        /// Server-only. Scales incoming damage (e.g. 0.5 while shielded). The single
+        /// place mitigation is applied, so every damage source benefits without
+        /// re-implementing the rule.
+        /// </summary>
+        public void SetDamageMultiplier(float value)
+        {
+            if (IsServer)
+            {
+                damageMultiplier = Mathf.Max(0f, value);
             }
         }
 
@@ -35,7 +52,8 @@ namespace Spellships.Combat
                 return;
             }
 
-            Current.Value = HealthMath.ApplyDamage(Current.Value, amount, maxHealth);
+            float mitigated = ShieldMath.Reduce(amount, damageMultiplier);
+            Current.Value = HealthMath.ApplyDamage(Current.Value, mitigated, maxHealth);
 
             if (HealthMath.IsDead(Current.Value))
             {

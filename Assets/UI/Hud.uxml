@@ -1,0 +1,29 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <ui:VisualElement name="hud" class="hud" picking-mode="Ignore">
+        <Style src="Hud.uss" />
+
+        <!-- Center targeting crosshair for aiming abilities 1-4 -->
+        <ui:VisualElement name="crosshair" class="crosshair" picking-mode="Ignore">
+            <ui:VisualElement class="crosshair-h" picking-mode="Ignore" />
+            <ui:VisualElement class="crosshair-v" picking-mode="Ignore" />
+        </ui:VisualElement>
+
+        <!-- Bottom-left speed indicator: numeric value + fill bar -->
+        <ui:VisualElement name="speed" class="speed-panel" picking-mode="Ignore">
+            <ui:VisualElement class="speed-row" picking-mode="Ignore">
+                <ui:Label name="speed-value" class="speed-value" text="0" picking-mode="Ignore" />
+                <ui:Label class="speed-units" text="kn" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement name="speed-bar" class="speed-bar" picking-mode="Ignore">
+                <ui:VisualElement name="speed-fill" class="speed-fill" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- Bottom-center ability bar; slots are built in HudController -->
+        <ui:VisualElement name="ability-bar" class="ability-bar" picking-mode="Ignore" />
+
+        <!-- Bottom-right blip minimap; blips are built in HudController -->
+        <ui:VisualElement name="minimap" class="minimap" picking-mode="Ignore" />
+
+    </ui:VisualElement>
+</ui:UXML>

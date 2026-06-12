@@ -60,26 +60,28 @@ namespace Spellships.Enemies
             Vector3 position = transform.position + RandomSpawnOffset();
 
             GameObject enemy = Instantiate(config.enemyPrefab, position, Quaternion.identity);
-            enemy.GetComponent<Enemy>().InitialTeam = team; // plain field; copied to the NetworkVariable on spawn
+            enemy.GetComponent<Combatant>().InitialTeam = team; // staged; copied to the NetworkVariable on spawn
             enemy.GetComponent<NetworkObject>().Spawn();
         }
 
         /// <summary>
-        /// Live units on this outpost's team, counted from the authoritative
-        /// <see cref="TargetRegistry"/>. Deriving the cap from the registry (which
-        /// every enemy adds/removes itself from on spawn/despawn) rather than a
+        /// Live AD units on this outpost's team, counted from the authoritative
+        /// <see cref="CombatantRegistry"/>. Only <see cref="CombatantKind.Unit"/>s
+        /// count toward the cap, so the outpost itself and player ships (also
+        /// combatants) are excluded. Deriving the cap from the registry (which
+        /// every combatant adds/removes itself from on spawn/despawn) rather than a
         /// hand-tracked counter means it can't leak: every removal path — death,
         /// despawn, or scene teardown — is reflected automatically, so the outpost
         /// never stalls with a count stuck above the real number alive.
         /// </summary>
         private int CountAlive()
         {
-            IReadOnlyList<Enemy> enemies = TargetRegistry.Enemies;
+            IReadOnlyList<Combatant> combatants = CombatantRegistry.Combatants;
             int count = 0;
-            for (int i = 0; i < enemies.Count; i++)
+            for (int i = 0; i < combatants.Count; i++)
             {
-                Enemy enemy = enemies[i];
-                if (enemy != null && enemy.Team.Value == team)
+                Combatant combatant = combatants[i];
+                if (combatant != null && combatant.Kind == CombatantKind.Unit && combatant.Team.Value == team)
                 {
                     count++;
                 }
