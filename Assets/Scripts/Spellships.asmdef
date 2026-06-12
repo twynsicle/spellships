@@ -1,7 +1,12 @@
 {
     "name": "Spellships",
     "rootNamespace": "Spellships",
-    "references": [],
+    "references": [
+        "Unity.Netcode.Runtime",
+        "Unity.Cinemachine",
+        "Unity.InputSystem",
+        "UnityEngine.UI"
+    ],
     "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,

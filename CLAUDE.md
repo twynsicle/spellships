@@ -20,7 +20,18 @@ Put new gameplay code under `Assets/Scripts/` so it joins the `Spellships` assem
 
 - **Data-driven design**: prefer `ScriptableObject` config assets, and JSON/CSV balance files for tuning values, so gameplay numbers are text-editable and diffable rather than buried in scenes/prefabs.
 - Keep `MonoBehaviour` components small and single-purpose.
+- **Validate required serialized references; fail loud, not every frame.** A `[SerializeField]` config/prefab left unassigned `NullReferenceException`s on every `Update`/`FixedUpdate`. Check it once in `OnNetworkSpawn`/`Awake` and `Debug.LogError` + disable the component so the misconfiguration surfaces immediately and obviously. Use the `RequireReference.Missing(this, config)` helper. (Don't half-guard — e.g. guarding `config` in a HUD getter but dereferencing it unguarded in `OnNetworkSpawn` just hides the failure.)
 - Match the surrounding code's style; `.editorconfig` at the repo root defines formatting (4-space indent, LF line endings).
+
+## Unity / NGO gotchas
+
+These are silent traps the compiler and tests won't catch — watch for them when writing code and reviewing PRs:
+
+- **Unity's fake-null doesn't apply through generics.** `UnityEngine.Object` overloads `==`/`!= null` to report destroyed objects as null, but a `== null` check on a `T : class` type parameter (or any non-`Object` static type) compiles to a plain reference comparison and *misses* destroyed objects. Don't rely on `== null` to filter destroyed objects in generic code; check `Object`-typed references directly, or guard before storing them.
+- **`static` mutable state survives "Enter Play Mode" when domain reload is disabled.** Any static collection, cache, event, or singleton carries stale data (including destroyed-object references) into the next Play session. Give it a `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]` reset that clears it. See `TargetRegistry` for the pattern.
+- **No per-frame allocations in `Update`/`FixedUpdate` (or other hot paths).** Avoid capturing lambdas (a lambda that closes over a field/`this` allocates a closure every call — cache it as a field once), `GetComponent`/`Find*` calls, and LINQ. Cache component references in `Awake`.
+- **NGO client IDs are monotonic and never reused** across disconnect/reconnect — don't treat `clientId` as a dense 0..N index (e.g. for spawn-slot math). If you need a compact per-player slot, have the server assign and replicate it. See `SpawnSlotAllocator` + `ShipSpawnPlacer` for the pattern.
+- **Don't shadow an authoritative collection with a hand-maintained counter/flag.** A parallel tally (e.g. an `aliveCount` bumped on spawn and decremented in a death callback) only stays correct if *every* add/remove path updates it — despawn-without-death, scene teardown, and error paths silently desync it, and the bug surfaces far from its cause. Derive the value from the one source of truth instead (e.g. count `TargetRegistry` by team). See `OutpostSpawner.CountAlive`.
 
 ## Editing rules for agents
 
@@ -47,7 +58,9 @@ Prefer the project skills as the entry points:
 
 ## Documentation
 
-Use the **`context7` MCP** for current Unity 6 / package API docs before relying on memory — Unity 6 APIs and package versions move faster than training data.
+- **Gameplay design docs live in `docs/`.** Start with [`docs/overview.md`](docs/overview.md) — read it before touching gameplay scripts, configs, or network wiring. Keep entries terse; the design docs are expected to grow (upgrades, ship types, etc.).
+- **Keep docs and code in sync (both ways).** When you change gameplay scripts, config assets, prefabs, or network wiring, update `docs/overview.md` in the *same* change — keep the script/config indexes accurate. When a doc and the code disagree, treat it as a bug to reconcile, not noise.
+- Use the **`context7` MCP** for current Unity 6 / package API docs before relying on memory — Unity 6 APIs and package versions move faster than training data.
 
 ## MCP servers
 
