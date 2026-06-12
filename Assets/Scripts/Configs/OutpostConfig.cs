@@ -14,7 +14,9 @@ namespace Spellships.Configs
         [Tooltip("Seconds between spawn attempts.")]
         public float spawnInterval = 3f;
 
-        [Tooltip("Maximum enemies this outpost keeps alive at once.")]
+        [Tooltip("Maximum live units kept on this outpost's team at once. The cap " +
+            "is counted per team across the whole map, so it assumes one outpost " +
+            "per team (the current design); multiple same-team outposts would share it.")]
         public int maxAliveEnemies = 5;
 
         [Tooltip("Enemies spawn no closer than this to the outpost (keeps them out of the base).")]

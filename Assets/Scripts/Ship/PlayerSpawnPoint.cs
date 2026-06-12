@@ -11,10 +11,15 @@ namespace Spellships.Ship
         [Tooltip("Sideways spacing between players spawning at the same point.")]
         [SerializeField] private float perPlayerSpacing = 4f;
 
-        /// <summary>Spawn pose for the given client, fanned out sideways so ships don't overlap.</summary>
-        public void GetSpawnPose(ulong clientId, out Vector3 position, out Quaternion rotation)
+        /// <summary>
+        /// Spawn pose for a given compact spawn slot, fanned out sideways so ships
+        /// don't overlap. The caller passes a dense slot (0, 1, 2, …) — not the raw
+        /// NGO client id, which is monotonic and never reused (see
+        /// <see cref="SpawnSlotAllocator"/>).
+        /// </summary>
+        public void GetSpawnPose(int slot, out Vector3 position, out Quaternion rotation)
         {
-            position = transform.position + transform.right * (perPlayerSpacing * clientId);
+            position = transform.position + transform.right * (perPlayerSpacing * slot);
             rotation = transform.rotation;
         }
 

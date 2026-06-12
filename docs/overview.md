@@ -16,9 +16,12 @@ sync with the code (see the sync rule in `CLAUDE.md`).
 - A flat **map** oriented bottom-to-top: the **friendly outpost** sits at the
   bottom (-Z), the **enemy outpost** at the top (+Z). Both spawn AD units on a
   timer — friendly ADs are **green**, enemy ADs **red** (`Team` enum, replicated
-  per unit).
+  per unit). **One outpost per team** is an assumed invariant: `OutpostSpawner`
+  enforces its `maxAliveEnemies` cap by counting live units *per team* from
+  `TargetRegistry`, so two outposts on the same team would share one cap.
 - Players spawn next to the friendly outpost (`PlayerSpawnPoint` marker +
-  `ShipSpawnPlacer`, fanned out per client).
+  `ShipSpawnPlacer`), fanned out by a compact server-assigned spawn slot so
+  placement stays dense across reconnects (raw NGO client ids don't).
 - A ship **weapon** that auto-targets the nearest **opposing-team** unit in
   range and fires projectiles on a cooldown; projectiles pass through allies.
 - AD units spawn in a ring that clears the base and is biased toward the map
@@ -63,7 +66,8 @@ Built on **Netcode for GameObjects** from day one, but with no lobby:
 | `Ship/ShipInput` | Pure Move-vector → throttle/turn mapping + input reader. |
 | `Ship/ShipMovementController` | Owner-side Rigidbody tank steering; exposes speed for the HUD. |
 | `Ship/PlayerSpawnPoint` | Scene marker for where player ships start. |
-| `Ship/ShipSpawnPlacer` | Moves the owner's ship to the spawn point on spawn. |
+| `Ship/ShipSpawnPlacer` | Moves the owner's ship to the spawn point on spawn, fanned out by its server-assigned slot. |
+| `Ship/SpawnSlotAllocator` | Server-side pool of compact, reusable spawn slots (NGO client ids aren't dense). |
 | `CameraRig/LocalCameraRig` | Points the scene's Cinemachine camera at the local ship. |
 | `Combat/Team` | Friendly/Enemy enum used by targeting and unit colors. |
 | `Combat/Health` | Networked health; server-only damage + despawn. |
@@ -77,6 +81,7 @@ Built on **Netcode for GameObjects** from day one, but with no lobby:
 | `Enemies/OutpostSpawner` | Server-only timed AD spawning for its team, capped at a max. |
 | `UI/SpeedHud` | Bottom-left speed readout for the local ship. |
 | `Input/InputSystem_Actions` | Generated input wrapper (lives here so it shares the `Spellships` assembly). |
+| `Core/RequireReference` | Helper: fail loud + disable a component when a required serialized reference is unassigned. |
 
 ## Config assets (`Assets/Configs/`)
 

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Spellships.Combat;
 using Spellships.Configs;
 using Unity.Netcode;
@@ -7,7 +8,9 @@ namespace Spellships.Enemies
 {
     /// <summary>
     /// Server-authoritative outpost that spawns enemies on a timer, keeping at
-    /// most <see cref="OutpostConfig.maxAliveEnemies"/> alive at once.
+    /// most <see cref="OutpostConfig.maxAliveEnemies"/> alive at once. The cap is
+    /// counted per team (see <see cref="CountAlive"/>), which assumes one outpost
+    /// per team — the current design; two same-team outposts would share the cap.
     /// </summary>
     public class OutpostSpawner : NetworkBehaviour
     {
@@ -17,7 +20,6 @@ namespace Spellships.Enemies
         [SerializeField] private Team team;
 
         private SpawnTimer timer;
-        private int aliveCount;
 
         public override void OnNetworkSpawn()
         {
@@ -25,6 +27,11 @@ namespace Spellships.Enemies
             if (!IsServer)
             {
                 enabled = false;
+                return;
+            }
+
+            if (RequireReference.Missing(this, config))
+            {
                 return;
             }
 
@@ -40,7 +47,7 @@ namespace Spellships.Enemies
                 return;
             }
 
-            if (!timer.Tick(Time.deltaTime) || aliveCount >= config.maxAliveEnemies)
+            if (!timer.Tick(Time.deltaTime) || CountAlive() >= config.maxAliveEnemies)
             {
                 return;
             }
@@ -55,12 +62,30 @@ namespace Spellships.Enemies
             GameObject enemy = Instantiate(config.enemyPrefab, position, Quaternion.identity);
             enemy.GetComponent<Enemy>().InitialTeam = team; // plain field; copied to the NetworkVariable on spawn
             enemy.GetComponent<NetworkObject>().Spawn();
-            aliveCount++;
+        }
 
-            if (enemy.TryGetComponent(out Health health))
+        /// <summary>
+        /// Live units on this outpost's team, counted from the authoritative
+        /// <see cref="TargetRegistry"/>. Deriving the cap from the registry (which
+        /// every enemy adds/removes itself from on spawn/despawn) rather than a
+        /// hand-tracked counter means it can't leak: every removal path — death,
+        /// despawn, or scene teardown — is reflected automatically, so the outpost
+        /// never stalls with a count stuck above the real number alive.
+        /// </summary>
+        private int CountAlive()
+        {
+            IReadOnlyList<Enemy> enemies = TargetRegistry.Enemies;
+            int count = 0;
+            for (int i = 0; i < enemies.Count; i++)
             {
-                health.OnDied += HandleEnemyDied;
+                Enemy enemy = enemies[i];
+                if (enemy != null && enemy.Team.Value == team)
+                {
+                    count++;
+                }
             }
+
+            return count;
         }
 
         /// <summary>
@@ -75,12 +100,6 @@ namespace Spellships.Enemies
             Vector3 direction = Quaternion.AngleAxis(Random.Range(-90f, 90f), Vector3.up) * forward;
             float distance = Random.Range(config.minSpawnRadius, config.spawnRadius);
             return direction * distance;
-        }
-
-        private void HandleEnemyDied(Health health)
-        {
-            health.OnDied -= HandleEnemyDied;
-            aliveCount = Mathf.Max(0, aliveCount - 1);
         }
     }
 }

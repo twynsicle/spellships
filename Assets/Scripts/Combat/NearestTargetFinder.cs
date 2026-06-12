@@ -37,7 +37,17 @@ namespace Spellships.Combat
             for (int i = 0; i < candidates.Count; i++)
             {
                 T candidate = candidates[i];
-                if (candidate == null || (filter != null && !filter(candidate)))
+                // A plain `== null` on a generic T is a reference compare and
+                // misses Unity objects that have been destroyed — the overloaded
+                // fake-null doesn't apply through the type parameter. So also treat
+                // a destroyed UnityEngine.Object as absent (the second check uses
+                // Object's overloaded ==; it's skipped for non-Object Ts).
+                if (candidate == null || (candidate is UnityEngine.Object unityObject && unityObject == null))
+                {
+                    continue;
+                }
+
+                if (filter != null && !filter(candidate))
                 {
                     continue;
                 }

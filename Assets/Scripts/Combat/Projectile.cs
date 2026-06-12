@@ -16,6 +16,12 @@ namespace Spellships.Combat
         private float lifetime;
         private float age;
         private Team firedBy;
+        private Rigidbody body;
+
+        private void Awake()
+        {
+            body = GetComponent<Rigidbody>();
+        }
 
         /// <summary>Server-only. Sets the projectile in motion. Call after Spawn().</summary>
         public void Initialize(Vector3 direction, float speed, float damageAmount, float lifetimeSeconds, Team team)
@@ -23,7 +29,7 @@ namespace Spellships.Combat
             damage = damageAmount;
             lifetime = lifetimeSeconds;
             firedBy = team;
-            GetComponent<Rigidbody>().linearVelocity = direction.normalized * speed;
+            body.linearVelocity = direction.normalized * speed;
         }
 
         private void Update()

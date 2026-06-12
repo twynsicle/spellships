@@ -1,3 +1,4 @@
+using System;
 using Spellships.Configs;
 using Spellships.Enemies;
 using Unity.Netcode;
@@ -22,6 +23,24 @@ namespace Spellships.Combat
 
         private float cooldownRemaining;
 
+        // Cached once so the per-frame target scan doesn't allocate a new closure
+        // each call (the hostile filter captures this.team).
+        private Func<Enemy, Vector3> positionOf;
+        private Func<Enemy, bool> isHostile;
+
+        private void Awake()
+        {
+            positionOf = enemy => enemy.transform.position;
+            isHostile = enemy => enemy.Team.Value != team;
+        }
+
+        public override void OnNetworkSpawn()
+        {
+            // Fail loud once if the prefab's weapon config is unassigned, instead
+            // of throwing a NullReferenceException from the per-frame scan below.
+            RequireReference.Missing(this, config);
+        }
+
         private void Update()
         {
             if (!IsServer)
@@ -39,8 +58,8 @@ namespace Spellships.Combat
                 transform.position,
                 TargetRegistry.Enemies,
                 config.range,
-                enemy => enemy.transform.position,
-                enemy => enemy.Team.Value != team);
+                positionOf,
+                isHostile);
 
             if (target == null)
             {

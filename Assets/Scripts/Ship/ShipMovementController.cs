@@ -37,6 +37,11 @@ namespace Spellships.Ship
 
         public override void OnNetworkSpawn()
         {
+            if (RequireReference.Missing(this, config))
+            {
+                return;
+            }
+
             body.linearDamping = config.linearDamping;
             body.angularDamping = config.angularDamping;
 
@@ -82,10 +87,7 @@ namespace Spellships.Ship
             // A/D yaw the ship about its up axis.
             body.AddTorque(transform.up * (currentInput.Turn * config.turnTorque), ForceMode.Acceleration);
 
-            if (body.linearVelocity.magnitude > config.maxSpeed)
-            {
-                body.linearVelocity = body.linearVelocity.normalized * config.maxSpeed;
-            }
+            body.linearVelocity = Vector3.ClampMagnitude(body.linearVelocity, config.maxSpeed);
         }
     }
 }
