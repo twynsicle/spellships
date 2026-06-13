@@ -14,6 +14,8 @@ GameObject:
   - component: {fileID: 6925451090349065064}
   - component: {fileID: 2652994591596770829}
   - component: {fileID: 6781854031794026151}
+  - component: {fileID: 4231570011227175634}
+  - component: {fileID: 8193484534573660220}
   m_Layer: 0
   m_Name: Outpost
   m_TagString: Untagged
@@ -153,3 +155,33 @@ MonoBehaviour:
   m_EditorClassIdentifier: Spellships::Spellships.Enemies.OutpostSpawner
   ShowTopMostFoldoutHeaderGroup: 1
   config: {fileID: 11400000, guid: 0fd3e92a64f97894494af38bbdbb68df, type: 2}
+  team: 0
+--- !u!114 &4231570011227175634
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6442153565784047631}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85ccb62302ad2764db48bce06d202751, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spellships::Spellships.Combat.Health
+  ShowTopMostFoldoutHeaderGroup: 1
+  maxHealth: 100
+--- !u!114 &8193484534573660220
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6442153565784047631}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da803164a3259d2428f19d507f2674b4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spellships::Spellships.Combat.Combatant
+  ShowTopMostFoldoutHeaderGroup: 1
+  initialTeam: 0
+  kind: 2

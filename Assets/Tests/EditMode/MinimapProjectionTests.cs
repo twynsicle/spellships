@@ -1,0 +1,69 @@
+using NUnit.Framework;
+using Spellships.UI;
+using UnityEngine;
+
+namespace Spellships.Tests.EditMode
+{
+    public class MinimapProjectionTests
+    {
+        [Test]
+        public void Project_Center_MapsToMiddle()
+        {
+            bool inside = MinimapProjection.TryProject(
+                Vector3.zero, Vector2.zero, mapHalfExtent: 50f, out Vector2 normalized);
+
+            Assert.IsTrue(inside);
+            Assert.AreEqual(0.5f, normalized.x, 0.0001f);
+            Assert.AreEqual(0.5f, normalized.y, 0.0001f);
+        }
+
+        [Test]
+        public void Project_TopRightCorner_MapsToOne()
+        {
+            bool inside = MinimapProjection.TryProject(
+                new Vector3(50f, 0f, 50f), Vector2.zero, 50f, out Vector2 normalized);
+
+            Assert.IsTrue(inside);
+            Assert.AreEqual(1f, normalized.x, 0.0001f);
+            Assert.AreEqual(1f, normalized.y, 0.0001f);
+        }
+
+        [Test]
+        public void Project_BottomLeftCorner_MapsToZero()
+        {
+            bool inside = MinimapProjection.TryProject(
+                new Vector3(-50f, 0f, -50f), Vector2.zero, 50f, out Vector2 normalized);
+
+            Assert.IsTrue(inside);
+            Assert.AreEqual(0f, normalized.x, 0.0001f);
+            Assert.AreEqual(0f, normalized.y, 0.0001f);
+        }
+
+        [Test]
+        public void Project_OutsideExtent_ReturnsFalse()
+        {
+            bool inside = MinimapProjection.TryProject(
+                new Vector3(60f, 0f, 0f), Vector2.zero, 50f, out _);
+
+            Assert.IsFalse(inside);
+        }
+
+        [Test]
+        public void Project_NonPositiveExtent_ReturnsFalse()
+        {
+            Assert.IsFalse(MinimapProjection.TryProject(Vector3.zero, Vector2.zero, 0f, out _));
+        }
+
+        [Test]
+        public void Project_RespectsMapCenterOffset()
+        {
+            // Center the map on (100, 100); a world point there is the middle.
+            bool inside = MinimapProjection.TryProject(
+                new Vector3(100f, 0f, 100f), new Vector2(100f, 100f), 50f, out Vector2 normalized);
+
+            Assert.IsTrue(inside);
+            Assert.AreEqual(0.5f, normalized.x, 0.0001f);
+            Assert.AreEqual(0.5f, normalized.y, 0.0001f);
+        }
+    }
+}

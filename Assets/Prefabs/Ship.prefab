@@ -20,6 +20,8 @@ GameObject:
   - component: {fileID: 2261946330350662545}
   - component: {fileID: 8152893442685244874}
   - component: {fileID: -2270643184351444691}
+  - component: {fileID: 7101424674595425811}
+  - component: {fileID: 7762634300839593488}
   m_Layer: 0
   m_Name: Ship
   m_TagString: Untagged
@@ -260,7 +262,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Spellships::Spellships.Combat.WeaponController
   ShowTopMostFoldoutHeaderGroup: 1
   config: {fileID: 11400000, guid: 0d13d91842ade8d42825b528aea31e83, type: 2}
-  team: 0
   muzzle: {fileID: 0}
 --- !u!114 &8152893442685244874
 MonoBehaviour:
@@ -287,3 +288,33 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Spellships::Spellships.Ship.ShipSpawnPlacer
   ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &7101424674595425811
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8748343693216212388}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da803164a3259d2428f19d507f2674b4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spellships::Spellships.Combat.Combatant
+  ShowTopMostFoldoutHeaderGroup: 1
+  initialTeam: 0
+  kind: 0
+--- !u!114 &7762634300839593488
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8748343693216212388}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 097844561ae83d1439ff4bffcb923c36, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spellships::Spellships.Ship.AbilityController
+  ShowTopMostFoldoutHeaderGroup: 1
+  config: {fileID: 11400000, guid: 6eb7c698aa1433e43bc997c5b634ea5f, type: 2}
+  muzzle: {fileID: 0}

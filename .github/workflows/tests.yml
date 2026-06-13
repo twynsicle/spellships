@@ -33,6 +33,16 @@ jobs:
       matrix:
         testMode: [EditMode, PlayMode]
     steps:
+      # GitHub-hosted ubuntu runners start with only ~14 GB free on /, which the
+      # large GameCI Unity Editor image overflows while unpacking — the run dies at
+      # "docker: failed to register layer: ... no space left on device" before any
+      # test executes. Reclaim ~25 GB of preinstalled toolchains we never use so
+      # the image has room to land.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost "$AGENT_TOOLSDIRECTORY"
+          df -h /
+
       - name: Checkout
         uses: actions/checkout@v4
         with:

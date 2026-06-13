@@ -16,7 +16,7 @@ namespace Spellships.Ship
         private static readonly List<bool> taken = new List<bool>();
 
         // Static state survives "Enter Play Mode" when domain reload is disabled,
-        // so reset the pool at the start of each play session (see TargetRegistry).
+        // so reset the pool at the start of each play session (see CombatantRegistry).
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetState()
         {
