@@ -30,14 +30,8 @@ namespace Spellships.Configs
         [Header("Identity")]
         public AbilityType type;
 
-        [Tooltip("Human-readable name (for tooltips/debug).")]
-        public string displayName;
-
         [Tooltip("Short label shown on the HUD icon, e.g. \"1\".")]
         public string keyLabel;
-
-        [Tooltip("Optional icon sprite for the HUD slot; a placeholder is used if unset.")]
-        public Sprite icon;
 
         [Header("Timing")]
         [Tooltip("Seconds before the ability can be used again, measured from when its " +

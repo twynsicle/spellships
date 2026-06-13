@@ -4,18 +4,18 @@
 
         <!-- Center targeting crosshair for aiming abilities 1-4 -->
         <ui:VisualElement name="crosshair" class="crosshair" picking-mode="Ignore">
-            <ui:VisualElement class="crosshair-h" picking-mode="Ignore" />
-            <ui:VisualElement class="crosshair-v" picking-mode="Ignore" />
+            <ui:VisualElement class="crosshair__line crosshair__line--horizontal" picking-mode="Ignore" />
+            <ui:VisualElement class="crosshair__line crosshair__line--vertical" picking-mode="Ignore" />
         </ui:VisualElement>
 
         <!-- Bottom-left speed indicator: numeric value + fill bar -->
-        <ui:VisualElement name="speed" class="speed-panel" picking-mode="Ignore">
-            <ui:VisualElement class="speed-row" picking-mode="Ignore">
-                <ui:Label name="speed-value" class="speed-value" text="0" picking-mode="Ignore" />
-                <ui:Label class="speed-units" text="kn" picking-mode="Ignore" />
+        <ui:VisualElement name="speed" class="speed" picking-mode="Ignore">
+            <ui:VisualElement class="speed__row" picking-mode="Ignore">
+                <ui:Label name="speed-value" class="speed__value" text="0" picking-mode="Ignore" />
+                <ui:Label class="speed__units" text="kn" picking-mode="Ignore" />
             </ui:VisualElement>
-            <ui:VisualElement name="speed-bar" class="speed-bar" picking-mode="Ignore">
-                <ui:VisualElement name="speed-fill" class="speed-fill" picking-mode="Ignore" />
+            <ui:VisualElement name="speed-bar" class="speed__bar" picking-mode="Ignore">
+                <ui:VisualElement name="speed-fill" class="speed__fill" picking-mode="Ignore" />
             </ui:VisualElement>
         </ui:VisualElement>
 

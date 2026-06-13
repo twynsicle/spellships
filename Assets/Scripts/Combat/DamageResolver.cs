@@ -8,7 +8,7 @@ namespace Spellships.Combat
     /// touched, damage it only if it belongs to a <see cref="Combatant"/> on an
     /// opposing team. Centralizing this lets straight projectiles, arcing AoE, and
     /// the radial pulse all damage ships, AD units, and outposts uniformly (PvP),
-    /// instead of each one re-implementing an <c>Enemy</c>-only check.
+    /// instead of each one re-implementing the opposing-team test.
     /// </summary>
     public static class DamageResolver
     {

@@ -16,10 +16,9 @@ namespace Spellships.Combat
 
     /// <summary>
     /// The single source of team identity for anything that can fight or be damaged
-    /// — player ships, AD units, and outposts. Replaces the per-type team fields
-    /// that used to live on <see cref="Enemies.Enemy"/> and the weapon/outpost, so
-    /// one component answers "what side is this on?" for targeting, damage
-    /// resolution (<see cref="DamageResolver"/>), and the minimap.
+    /// — player ships, AD units, and outposts. One component answers "what side is
+    /// this on?" for targeting, damage resolution (<see cref="DamageResolver"/>), and
+    /// the minimap, so those systems can never disagree about a combatant's side.
     ///
     /// Requires a <see cref="Health"/> alongside it so damage has somewhere to land.
     /// </summary>

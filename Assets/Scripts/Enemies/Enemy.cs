@@ -5,11 +5,10 @@ using UnityEngine;
 namespace Spellships.Enemies
 {
     /// <summary>
-    /// A spawned enemy unit ("add"). Team identity and target registration now live
-    /// on the required <see cref="Combatant"/>; this component is purely
-    /// presentation — it tints its renderer by the combatant's team (green =
-    /// friendly, red = enemy). Stationary for now; seek/drift behaviour can be
-    /// added here later.
+    /// A spawned enemy unit ("add"). Team identity and target registration live on
+    /// the required <see cref="Combatant"/>; this component is purely presentation —
+    /// it tints its renderer by the combatant's team (green = friendly, red = enemy).
+    /// Stationary for now; seek/drift behaviour can be added here later.
     /// </summary>
     [RequireComponent(typeof(Combatant))]
     public class Enemy : NetworkBehaviour

@@ -1,6 +1,7 @@
-/* Spellships HUD — UI Toolkit styles. Layout uses absolute anchoring so each
-   cluster pins to a screen corner/edge; the root ignores picking so the HUD
-   never eats gameplay input. */
+/* Spellships HUD — UI Toolkit styles. Class names follow BEM
+   (block__element--modifier). Layout uses absolute anchoring so each cluster pins
+   to a screen corner/edge; the root ignores picking so the HUD never eats
+   gameplay input. */
 
 .hud {
     position: absolute;
@@ -20,53 +21,54 @@
     translate: -50% -50%;
 }
 
-.crosshair-h {
+.crosshair__line {
     position: absolute;
+    background-color: rgba(255, 255, 255, 0.75);
+}
+
+.crosshair__line--horizontal {
     left: 0;
     right: 0;
     top: 50%;
     height: 2px;
     translate: 0 -1px;
-    background-color: rgba(255, 255, 255, 0.75);
 }
 
-.crosshair-v {
-    position: absolute;
+.crosshair__line--vertical {
     top: 0;
     bottom: 0;
     left: 50%;
     width: 2px;
     translate: -1px 0;
-    background-color: rgba(255, 255, 255, 0.75);
 }
 
 /* --- Bottom-left speed indicator --- */
-.speed-panel {
+.speed {
     position: absolute;
     left: 24px;
     bottom: 24px;
     width: 200px;
 }
 
-.speed-row {
+.speed__row {
     flex-direction: row;
     align-items: flex-end;
 }
 
-.speed-value {
+.speed__value {
     font-size: 34px;
     color: rgb(235, 240, 245);
     -unity-font-style: bold;
 }
 
-.speed-units {
+.speed__units {
     font-size: 16px;
     color: rgba(235, 240, 245, 0.7);
     margin-left: 4px;
     margin-bottom: 6px;
 }
 
-.speed-bar {
+.speed__bar {
     height: 10px;
     margin-top: 4px;
     background-color: rgba(0, 0, 0, 0.5);
@@ -76,7 +78,7 @@
     overflow: hidden;
 }
 
-.speed-fill {
+.speed__fill {
     height: 100%;
     width: 0;
     background-color: rgb(80, 180, 255);
@@ -104,14 +106,14 @@
     justify-content: center;
 }
 
-.ability-key {
+.ability-slot__key {
     font-size: 24px;
     -unity-font-style: bold;
     color: rgb(225, 230, 235);
 }
 
 /* Radial overlay fills the whole slot, drawn by RadialCooldown. */
-.ability-cooldown {
+.ability-slot__cooldown {
     position: absolute;
     left: 0;
     top: 0;
@@ -119,7 +121,7 @@
     bottom: 0;
 }
 
-.ability-timer {
+.ability-slot__timer {
     position: absolute;
     bottom: 2px;
     font-size: 13px;
@@ -141,7 +143,7 @@
     overflow: hidden;
 }
 
-.blip {
+.minimap__blip {
     position: absolute;
     width: 6px;
     height: 6px;

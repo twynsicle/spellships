@@ -18,9 +18,9 @@ namespace Spellships.Ship
     /// a single switch, so abilities can vary per ship and be upgraded by swapping
     /// the config assets on <see cref="ShipConfig.abilities"/> — no code change.
     ///
-    /// Input note: keys are read straight from <see cref="Keyboard"/> (the new Input
-    /// System) to keep abilities working without regenerating the input asset; this
-    /// can be promoted to dedicated input actions later without touching the rest.
+    /// Input note: keys are read directly from <see cref="Keyboard"/> (the new Input
+    /// System) rather than through generated input actions, so the loadout needs no
+    /// changes to the input asset.
     /// </summary>
     [RequireComponent(typeof(Combatant))]
     [RequireComponent(typeof(Health))]
@@ -45,8 +45,9 @@ namespace Spellships.Ship
         private WeaponController weapon;
         private Health health;
         private AbilityConfig[] abilities;
-        private int speedSlot = -1; // slot index (1-4) whose ability is a Speed Boost
-        private float prevWeaponCooldown;
+
+        // Slot index (1-4) whose ability is a Speed Boost, or -1 if the loadout has none.
+        private int speedSlot = -1;
 
         // Server-side queue of artillery shells still waiting on their stagger delay.
         private readonly List<PendingShot> pendingShots = new List<PendingShot>();
@@ -78,6 +79,19 @@ namespace Spellships.Ship
                 {
                     slots.Add(AbilityTimer.Ready());
                 }
+
+                if (weapon != null)
+                {
+                    weapon.OnFired += HandleWeaponFired;
+                }
+            }
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            if (weapon != null)
+            {
+                weapon.OnFired -= HandleWeaponFired;
             }
         }
 
@@ -259,7 +273,13 @@ namespace Spellships.Ship
                     break;
 
                 case AbilityType.Shield:
-                    health.SetDamageMultiplier(cfg.damageMultiplier);
+                    // The Active phase owns the mitigation; TickAbilitySlot clears it
+                    // when that phase ends. A shield with no active duration has no
+                    // Active phase to clear it, so applying it would shield forever.
+                    if (cfg.activeDuration > 0f)
+                    {
+                        health.SetDamageMultiplier(cfg.damageMultiplier);
+                    }
                     break;
 
                 case AbilityType.RadialBurst:
@@ -268,32 +288,32 @@ namespace Spellships.Ship
             }
         }
 
-        private void TickAutoAttackSlot(double now)
+        // The auto-attack slot mirrors the weapon's reload as HUD slot 0. The weapon
+        // raises OnFired the instant it shoots, so the Cooling phase is stamped from
+        // the shot itself rather than inferred from the remaining-cooldown readout.
+        private void HandleWeaponFired()
         {
-            if (weapon == null)
+            if (slots.Count != SlotCount || weapon == null)
             {
                 return;
             }
 
-            float cooldown = weapon.CooldownRemaining;
-            AbilityTimer timer = slots[0];
-
-            // A jump up in the weapon's remaining cooldown means it just fired.
-            if (cooldown > prevWeaponCooldown + 0.0001f)
+            double now = NetworkManager.ServerTime.Time;
+            slots[0] = new AbilityTimer
             {
-                slots[0] = new AbilityTimer
-                {
-                    Phase = AbilityPhase.Cooling,
-                    PhaseEnd = now + cooldown,
-                    Total = weapon.Cooldown
-                };
-            }
-            else if (timer.Phase == AbilityPhase.Cooling && now >= timer.PhaseEnd)
+                Phase = AbilityPhase.Cooling,
+                PhaseEnd = now + weapon.Cooldown,
+                Total = weapon.Cooldown
+            };
+        }
+
+        private void TickAutoAttackSlot(double now)
+        {
+            AbilityTimer timer = slots[0];
+            if (timer.Phase == AbilityPhase.Cooling && now >= timer.PhaseEnd)
             {
                 slots[0] = AbilityTimer.Ready();
             }
-
-            prevWeaponCooldown = cooldown;
         }
 
         private void TickAbilitySlot(int slot, double now)

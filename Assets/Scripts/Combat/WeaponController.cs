@@ -28,11 +28,12 @@ namespace Spellships.Combat
         private Func<Combatant, Vector3> positionOf;
         private Func<Combatant, bool> isHostile;
 
-        /// <summary>Seconds until this weapon can fire again (for the HUD, slot 0).</summary>
-        public float CooldownRemaining => Mathf.Max(0f, cooldownRemaining);
-
         /// <summary>The full reload time this weapon resets to (for the HUD, slot 0).</summary>
         public float Cooldown => config != null ? config.fireCooldown : 0f;
+
+        /// <summary>Raised on the server the moment a shot is fired, so the HUD's
+        /// auto-attack slot can stamp its cooldown from the shot itself.</summary>
+        public event Action OnFired;
 
         private void Awake()
         {
@@ -75,6 +76,7 @@ namespace Spellships.Combat
 
             FireAt(target);
             cooldownRemaining = config.fireCooldown;
+            OnFired?.Invoke();
         }
 
         private void FireAt(Combatant target)

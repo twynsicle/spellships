@@ -11,9 +11,10 @@ namespace Spellships.UI
     /// <summary>
     /// Drives the UI Toolkit HUD for the local player: the speed readout + bar, the
     /// five ability slots (auto-attack + 1-4) with their radial cooldown sweeps, and
-    /// the blip minimap. Finds the locally owned ship (by ownership, like the old
-    /// SpeedHud) and reads replicated state from it each frame. Built to avoid
-    /// per-frame allocation: UI elements and blips are created once and reused.
+    /// the blip minimap. Finds the locally owned ship by ownership and reads its
+    /// replicated state each frame. Built to avoid per-frame allocation: UI elements
+    /// and blips are created once and reused, and dynamic text is only reassigned
+    /// when its integer value changes.
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
     public sealed class HudController : MonoBehaviour
@@ -45,12 +46,17 @@ namespace Spellships.UI
         private ShipMovementController localShip;
         private AbilityController localAbilities;
         private bool labelsBound;
+        private int lastSpeedText = int.MinValue;
 
         private sealed class AbilitySlot
         {
             public Label Key;
             public Label Timer;
             public RadialCooldown Cooldown;
+
+            // Last whole-second value written to Timer (-1 = blank), so the text is
+            // only reassigned on a change rather than ToString()'d every frame.
+            public int LastTimerSeconds = -1;
         }
 
         private void Awake()
@@ -114,13 +120,13 @@ namespace Spellships.UI
                 slotElement.AddToClassList("ability-slot");
 
                 var key = new Label(i == 0 ? "•" : i.ToString()) { pickingMode = PickingMode.Ignore };
-                key.AddToClassList("ability-key");
+                key.AddToClassList("ability-slot__key");
 
                 var cooldown = new RadialCooldown();
-                cooldown.AddToClassList("ability-cooldown");
+                cooldown.AddToClassList("ability-slot__cooldown");
 
                 var timer = new Label(string.Empty) { pickingMode = PickingMode.Ignore };
-                timer.AddToClassList("ability-timer");
+                timer.AddToClassList("ability-slot__timer");
 
                 slotElement.Add(key);
                 slotElement.Add(cooldown);
@@ -177,7 +183,13 @@ namespace Spellships.UI
 
             float current = localShip.CurrentSpeed;
             float max = localShip.MaxSpeed;
-            speedValue.text = Mathf.RoundToInt(current).ToString();
+
+            int rounded = Mathf.RoundToInt(current);
+            if (rounded != lastSpeedText)
+            {
+                speedValue.text = rounded.ToString();
+                lastSpeedText = rounded;
+            }
 
             if (speedFill != null)
             {
@@ -204,7 +216,12 @@ namespace Spellships.UI
                 ui.Cooldown.OverlayColor = timer.Phase == AbilityPhase.Active ? ActiveOverlay : CoolingOverlay;
 
                 float remaining = timer.Remaining(now);
-                ui.Timer.text = remaining > 0.05f ? Mathf.CeilToInt(remaining).ToString() : string.Empty;
+                int seconds = remaining > 0.05f ? Mathf.CeilToInt(remaining) : 0;
+                if (seconds != ui.LastTimerSeconds)
+                {
+                    ui.Timer.text = seconds > 0 ? seconds.ToString() : string.Empty;
+                    ui.LastTimerSeconds = seconds;
+                }
             }
         }
 
@@ -275,7 +292,7 @@ namespace Spellships.UI
             }
 
             var blip = new VisualElement { pickingMode = PickingMode.Ignore };
-            blip.AddToClassList("blip");
+            blip.AddToClassList("minimap__blip");
             blip.style.position = Position.Absolute;
             blip.style.translate = new Translate(Length.Percent(-50f), Length.Percent(-50f));
             minimap.Add(blip);
