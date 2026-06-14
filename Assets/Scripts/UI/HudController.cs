@@ -115,7 +115,7 @@ namespace Spellships.UI
             {
                 // Baked top-down terrain backdrop; blips/markers are children drawn over it. Set
                 // once — re-creating the StyleBackground each frame would allocate. The image and
-                // the panel are both square, so the default fill registers 1:1 with blip percents.
+                // the panel share the world's aspect, so the default fill registers 1:1 with blip percents.
                 minimap.style.backgroundImage = new StyleBackground(minimapTerrain);
             }
 

@@ -211,7 +211,7 @@ All tuning lives in ScriptableObjects, editable in the Inspector:
 `Outpost`. Ship/Enemy/Turret/Projectile/ArtilleryProjectile are registered network
 prefabs. **Every combatant carries a `Combatant` + `Health`**: the Ship (kind `Ship`,
 + `AbilityController` + `ChannelPushback`), the Enemy (kind `Unit`, + `WeaponController`
-+ `RouteFollower`), the Turret (kind `Structure`, + `WeaponController`), and the Outpost
++ `RouteFollower`), the Turret (kind `Turret`, + `WeaponController`), and the Outpost
 (kind `Structure`). The two outposts are placed in the scene (`Outpost_Friendly` bottom,
 `Outpost_Enemy` top), repositioned to the lane mouths and given the `MapLayout` so they
 spawn onto lanes; a `WorldRoot` object carries `ChannelFieldAuthority` + `TurretPlacer`.
