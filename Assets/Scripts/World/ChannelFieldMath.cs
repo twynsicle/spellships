@@ -89,5 +89,35 @@ namespace Spellships.World
             float t = Mathf.SmoothStep(0f, 1f, signedDistance / bankWidth);
             return Mathf.Lerp(waterY - channelDepth, waterY + landHeight, t);
         }
+
+        /// <summary>
+        /// Additive rolling-hill elevation layered on top of <see cref="Height"/> so the
+        /// plateau is not a dead-flat slab. Always &gt;= 0 (hills only rise, never dip)
+        /// so inland terrain can't fall back into the sand-colour band and paint a stray
+        /// beach. An inland envelope keeps it exactly 0 until <paramref name="hillRampStart"/>
+        /// metres inland, so the bank/beach stays clean and the hills roll only on the
+        /// plateau. Pure and deterministic (fixed-permutation Perlin), so the edit-time
+        /// terrain bake reproduces the same surface every run.
+        /// </summary>
+        /// <param name="offsetX">Large fractional shift so the sampled domain clears Perlin's
+        /// mirror-symmetry about x=0/z=0 — without it a ridge appears through the world origin.</param>
+        public static float HillElevation(float x, float z, float signedDistance,
+            float hillHeight, float hillFrequency, float hillRampStart, float hillRampWidth,
+            float offsetX, float offsetZ)
+        {
+            if (hillHeight <= 0f || signedDistance <= hillRampStart)
+            {
+                return 0f;
+            }
+
+            float env = Mathf.SmoothStep(0f, 1f, (signedDistance - hillRampStart) / Mathf.Max(1e-4f, hillRampWidth));
+
+            float o1 = Mathf.PerlinNoise(x * hillFrequency + offsetX, z * hillFrequency + offsetZ);
+            float o2 = Mathf.PerlinNoise(x * 2f * hillFrequency + offsetX, z * 2f * hillFrequency + offsetZ);
+            // PerlinNoise can stray a hair outside [0,1]; clamp so the result is provably in [0, hillHeight].
+            float n = Mathf.Clamp01((o1 + 0.5f * o2) / 1.5f);
+
+            return n * hillHeight * env;
+        }
     }
 }

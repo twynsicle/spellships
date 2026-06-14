@@ -15,6 +15,7 @@ MonoBehaviour:
   range: 10
   fireCooldown: 1.2
   damage: 6
+  targetTurrets: 0
   projectilePrefab: {fileID: 5599624188522313546, guid: 04560679f3557f54e9c4968ebbac5396, type: 3}
   projectileSpeed: 16
   projectileLifetime: 3

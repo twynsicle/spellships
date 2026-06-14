@@ -33,7 +33,6 @@ namespace Spellships.Editor
             UnitConfig unitConfig = MakeAsset<UnitConfig>("Assets/Configs/UnitConfig.asset", a =>
             {
                 a.moveSpeed = 4f;
-                a.haltRange = 14f;
             });
             PushbackConfig pushbackConfig = MakeAsset<PushbackConfig>("Assets/Configs/PushbackConfig.asset", a =>
             {
@@ -46,6 +45,7 @@ namespace Spellships.Editor
                 a.range = 10f;
                 a.fireCooldown = 1.2f;
                 a.damage = 6f;
+                a.targetTurrets = false; // creeps ignore towers (don't target or damage them)
                 a.projectilePrefab = projectile;
                 a.projectileSpeed = 16f;
                 a.projectileLifetime = 3f;
@@ -95,14 +95,23 @@ namespace Spellships.Editor
             map.gridResolution = 2f;
             map.waterY = 0f;
             map.waterChannelDepth = 1f;
-            map.landHeight = 6f;
-            map.bankWidth = 8f;
+            map.landHeight = 4f;
+            map.bankWidth = 14f;
+            map.hillHeight = 2f;
+            map.hillFrequency = 0.03f;
+            map.hillRampStart = 14f;
+            map.hillRampWidth = 25f;
+            map.hillOffset = new Vector2(1000.37f, 1000.37f);
             map.sandHeight = 1.5f;
             map.shoreBlend = 1.2f;
             map.grassColor = new Color(0.30f, 0.55f, 0.25f);
             map.sandColor = new Color(0.85f, 0.78f, 0.45f);
             map.friendlyBase = new Vector2(0f, -150f);
             map.enemyBase = new Vector2(0f, 150f);
+            map.decorationSpacing = 14f;
+            map.decorationShoreMargin = 3f;
+            map.decorationClearance = 12f;
+            map.decorationSeed = 12345;
 
             map.lanes = new[]
             {
@@ -130,6 +139,16 @@ namespace Spellships.Editor
 
         private static GameObject BuildTurretPrefab(WeaponConfig turretWeapon)
         {
+            const string path = "Assets/Prefabs/Turret.prefab";
+
+            // The turret prefab now owns its model + tuned collider (see ArtSetup); only build the
+            // primitive fallback when it's missing, so re-running Build World never clobbers the art.
+            GameObject existing = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (existing != null)
+            {
+                return existing;
+            }
+
             GameObject temp = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             temp.name = "Turret";
             temp.transform.localScale = new Vector3(2f, 1.5f, 2f);
@@ -143,10 +162,10 @@ namespace Spellships.Editor
             temp.AddComponent<NetworkObject>();
             temp.AddComponent<NetworkTransform>();
             SetFloat(temp.AddComponent<Health>(), "maxHealth", 200f);
-            SetEnum(temp.AddComponent<Combatant>(), "kind", (int)CombatantKind.Structure);
+            SetEnum(temp.AddComponent<Combatant>(), "kind", (int)CombatantKind.Turret);
             SetRef(temp.AddComponent<WeaponController>(), "config", turretWeapon);
 
-            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(temp, "Assets/Prefabs/Turret.prefab");
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(temp, path);
             UnityEngine.Object.DestroyImmediate(temp);
             return prefab;
         }
@@ -179,7 +198,8 @@ namespace Spellships.Editor
             HudController hudController = hud != null ? hud.GetComponent<HudController>() : null;
             if (hudController != null)
             {
-                SetFloat(hudController, "mapHalfExtent", 185f);
+                // Half the world size (300x360) so the minimap frame matches the map's shape.
+                SetVector2(hudController, "mapHalfExtent", new Vector2(150f, 180f));
                 SetVector2(hudController, "mapCenter", Vector2.zero);
             }
 

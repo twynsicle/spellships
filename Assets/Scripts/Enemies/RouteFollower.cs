@@ -1,4 +1,3 @@
-using System;
 using Spellships.Combat;
 using Spellships.Configs;
 using Unity.Netcode;
@@ -7,27 +6,24 @@ using UnityEngine;
 namespace Spellships.Enemies
 {
     /// <summary>
-    /// Marches an AD unit along its assigned lane on the server, halting to fight only
-    /// when an enemy <em>ship</em> is within <see cref="UnitConfig.haltRange"/> (its
-    /// <see cref="WeaponController"/> keeps firing at whatever is nearest regardless).
-    /// Server-only and transform-driven: the unit has no Rigidbody, and its server-
-    /// authoritative NetworkTransform replicates the movement to clients. On reaching
-    /// the far end it simply stops, so its weapon engages the enemy outpost there.
+    /// Marches an AD unit along its assigned lane on the server, halting to fight whenever its
+    /// <see cref="WeaponController"/> has a valid target in range — an enemy creep, ship, or the
+    /// enemy outpost — and resuming once none remain. It marches straight past <em>turrets</em>:
+    /// the weapon skips them (creeps can't attack towers), so a tower never stalls a lane push.
+    /// Server-only and transform-driven: the unit has no Rigidbody, and its server-authoritative
+    /// NetworkTransform replicates the movement to clients. On reaching the far end it stops, so
+    /// its weapon engages the enemy outpost there.
     /// </summary>
-    [RequireComponent(typeof(Combatant))]
+    [RequireComponent(typeof(WeaponController))]
     public sealed class RouteFollower : NetworkBehaviour
     {
         [SerializeField] private UnitConfig config;
 
-        private Combatant combatant;
+        private WeaponController weapon;
         private Vector2[] route;
         private int direction = 1;
         private int targetIndex;
         private float travelY;
-
-        // Cached once so the per-frame ship scan never allocates a closure.
-        private Func<Combatant, Vector3> positionOf;
-        private Func<Combatant, bool> isHostileShip;
 
         /// <summary>
         /// Staged by the spawner before <c>Spawn()</c>: the lane centerline to walk, the
@@ -42,9 +38,7 @@ namespace Spellships.Enemies
 
         private void Awake()
         {
-            combatant = GetComponent<Combatant>();
-            positionOf = c => c.transform.position;
-            isHostileShip = c => c.Kind == CombatantKind.Ship && c.Team.Value != combatant.Team.Value;
+            weapon = GetComponent<WeaponController>();
         }
 
         public override void OnNetworkSpawn()
@@ -80,10 +74,10 @@ namespace Spellships.Enemies
                 return;
             }
 
-            // Stop to fight only for enemy ships; the weapon handles the actual firing.
-            Combatant ship = NearestTargetFinder.FindNearest(
-                transform.position, CombatantRegistry.Combatants, config.haltRange, positionOf, isHostileShip);
-            if (ship != null)
+            // Halt while the weapon has something it could fire on, and resume once it doesn't.
+            // Reusing the weapon's own target test means "stop to attack" matches "open fire"
+            // exactly — the unit stops only for things it can hit, and never for towers.
+            if (weapon != null && weapon.HasTargetInRange())
             {
                 return;
             }
@@ -92,6 +86,14 @@ namespace Spellships.Enemies
             Vector2 here = new Vector2(position.x, position.z);
             Vector2 next = RouteFollowMath.Advance(here, route[targetIndex], config.moveSpeed * Time.deltaTime, out bool arrived);
             transform.position = new Vector3(next.x, travelY, next.y);
+
+            // Face the way we're heading so the bow leads. Enemy units walk the lane in reverse,
+            // so without this they'd keep their spawn heading and sail backwards down the lane.
+            Vector2 heading = route[targetIndex] - here;
+            if (heading.sqrMagnitude > 1e-6f)
+            {
+                transform.rotation = Quaternion.LookRotation(new Vector3(heading.x, 0f, heading.y), Vector3.up);
+            }
 
             if (arrived && !RouteFollowMath.AtEnd(targetIndex, direction, route.Length))
             {

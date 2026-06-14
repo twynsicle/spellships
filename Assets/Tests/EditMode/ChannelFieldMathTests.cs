@@ -69,5 +69,44 @@ namespace Spellships.Tests.EditMode
             Assert.Greater(bank, -1f);
             Assert.Less(bank, 6f);
         }
+
+        [Test]
+        public void HillElevation_ZeroAtOrBeforeRampStart()
+        {
+            // At and below the ramp start the beach/bank stays flat (no hills bleed onto the shore).
+            Assert.AreEqual(0f, ChannelFieldMath.HillElevation(37f, 19f, 14f, 1.5f, 0.03f, 14f, 25f, 1000.37f, 1000.37f), 0f);
+            Assert.AreEqual(0f, ChannelFieldMath.HillElevation(37f, 19f, 5f, 1.5f, 0.03f, 14f, 25f, 1000.37f, 1000.37f), 0f);
+        }
+
+        [Test]
+        public void HillElevation_StaysWithinZeroToHillHeight()
+        {
+            // Sweep well inland (envelope saturates) across the map; upward-only hills must never
+            // exceed hillHeight nor go negative (else inland terrain could dip into the sand band).
+            const float hillHeight = 1.5f;
+            for (float x = -150f; x <= 150f; x += 11f)
+            {
+                for (float z = -180f; z <= 180f; z += 13f)
+                {
+                    float h = ChannelFieldMath.HillElevation(x, z, 60f, hillHeight, 0.03f, 14f, 25f, 1000.37f, 1000.37f);
+                    Assert.GreaterOrEqual(h, 0f);
+                    Assert.LessOrEqual(h, hillHeight + 1e-4f);
+                }
+            }
+        }
+
+        [Test]
+        public void HillElevation_IsDeterministic()
+        {
+            float a = ChannelFieldMath.HillElevation(42f, -73f, 50f, 1.5f, 0.03f, 14f, 25f, 1000.37f, 1000.37f);
+            float b = ChannelFieldMath.HillElevation(42f, -73f, 50f, 1.5f, 0.03f, 14f, 25f, 1000.37f, 1000.37f);
+            Assert.AreEqual(a, b, 0f);
+        }
+
+        [Test]
+        public void HillElevation_ZeroHeightIsFlat()
+        {
+            Assert.AreEqual(0f, ChannelFieldMath.HillElevation(42f, -73f, 50f, 0f, 0.03f, 14f, 25f, 1000.37f, 1000.37f), 0f);
+        }
     }
 }

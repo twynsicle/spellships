@@ -19,6 +19,10 @@ namespace Spellships.Configs
         [Tooltip("Damage dealt by a single projectile.")]
         public float damage = 10f;
 
+        [Tooltip("If false, this weapon never targets (or damages) turrets — creeps " +
+            "ignore towers. Ships and turrets leave this on.")]
+        public bool targetTurrets = true;
+
         [Header("Projectile")]
         [Tooltip("Projectile prefab spawned on fire (must have a NetworkObject).")]
         public GameObject projectilePrefab;

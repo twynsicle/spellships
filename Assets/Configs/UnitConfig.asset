@@ -13,4 +13,3 @@ MonoBehaviour:
   m_Name: UnitConfig
   m_EditorClassIdentifier: Spellships::Spellships.Configs.UnitConfig
   moveSpeed: 4
-  haltRange: 14

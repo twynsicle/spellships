@@ -57,11 +57,30 @@ namespace Spellships.World
         [Tooltip("How far below the water surface the channel floor sits.")]
         public float waterChannelDepth = 1f;
 
-        [Tooltip("Height of the grass plateaus above the water surface.")]
-        public float landHeight = 6f;
+        [Tooltip("Base height of the grass plateaus above the water surface (before rolling hills).")]
+        public float landHeight = 4f;
 
-        [Tooltip("Horizontal run of the sloped sandy bank between water and plateau.")]
-        public float bankWidth = 8f;
+        [Tooltip("Horizontal run of the sloped sandy bank between water and plateau. Wider = gentler, lower beaches.")]
+        public float bankWidth = 14f;
+
+        [Tooltip("Peak height of the rolling hills added on top of the plateau. 0 = a dead-flat plateau. " +
+                 "Keep modest: terrain height also seats turrets, so tall hills can leave them perched.")]
+        public float hillHeight = 2f;
+
+        [Tooltip("Spatial frequency of the hills (1/wavelength in metres). Lower = broad rolling hills; " +
+                 "higher = small, busy bumps that fight the low-poly look.")]
+        public float hillFrequency = 0.03f;
+
+        [Tooltip("Metres inland (signed distance from water) before hills begin. Keep >= Bank Width so the " +
+                 "beach slope stays clean and hills roll only on the plateau.")]
+        public float hillRampStart = 14f;
+
+        [Tooltip("Metres over which the hills fade from flat (at the shore) to full height inland.")]
+        public float hillRampWidth = 25f;
+
+        [Tooltip("Large fractional offset into the noise field so the map clears Perlin's mirror-symmetry " +
+                 "about the world origin (otherwise a ridge appears down x=0/z=0).")]
+        public Vector2 hillOffset = new Vector2(1000.37f, 1000.37f);
 
         [Header("Shore / colours")]
         public Color grassColor = new Color(0.30f, 0.55f, 0.25f);
@@ -85,5 +104,18 @@ namespace Spellships.World
 
         [Header("Turrets")]
         public TurretSite[] turrets;
+
+        [Header("Decoration")]
+        [Tooltip("Grid cell (m) for the jittered scatter of decoration props. Smaller = denser decoration.")]
+        public float decorationSpacing = 14f;
+
+        [Tooltip("Minimum signed distance (m) from the water a prop must sit, so nothing lands in the surf.")]
+        public float decorationShoreMargin = 3f;
+
+        [Tooltip("Props are kept this far (m) clear of bases, turret sites, and the player spawn.")]
+        public float decorationClearance = 12f;
+
+        [Tooltip("Seed for the deterministic scatter — same seed re-bakes the identical layout.")]
+        public int decorationSeed = 12345;
     }
 }

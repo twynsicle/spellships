@@ -4,14 +4,18 @@ using UnityEngine;
 namespace Spellships.Combat
 {
     /// <summary>
-    /// How a combatant participates in the battle. Drives minimap blip styling and
-    /// the outpost's per-team unit cap (which counts only <see cref="Unit"/>s).
+    /// How a combatant participates in the battle. Drives minimap blip styling, the
+    /// outpost's per-team unit cap (which counts only <see cref="Unit"/>s), and target
+    /// selection — creeps deliberately skip <see cref="Turret"/>s, so a tower is its own
+    /// kind, distinct from the outpost <see cref="Structure"/>. Append-only: the values
+    /// are serialized by index on prefabs/scene objects.
     /// </summary>
     public enum CombatantKind
     {
         Ship,
         Unit,
-        Structure
+        Structure,
+        Turret
     }
 
     /// <summary>

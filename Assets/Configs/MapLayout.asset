@@ -17,8 +17,8 @@ MonoBehaviour:
   gridResolution: 2
   waterY: 0
   waterChannelDepth: 1
-  landHeight: 6
-  bankWidth: 8
+  landHeight: 4
+  bankWidth: 14
   grassColor: {r: 0.3, g: 0.55, b: 0.25, a: 1}
   sandColor: {r: 0.85, g: 0.78, b: 0.45, a: 1}
   sandHeight: 1.5

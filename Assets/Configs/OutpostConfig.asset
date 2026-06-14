@@ -13,7 +13,9 @@ MonoBehaviour:
   m_Name: OutpostConfig
   m_EditorClassIdentifier: Spellships::Spellships.Configs.OutpostConfig
   enemyPrefab: {fileID: 5406810993338386979, guid: fb5b1809ff033524d9c20afb8ce907a3, type: 3}
-  spawnInterval: 3
-  maxAliveEnemies: 5
+  groupSize: 5
+  pulseInterval: 1
+  groupGap: 10
+  maxAliveEnemies: 30
   minSpawnRadius: 3
   spawnRadius: 7

@@ -39,7 +39,9 @@ namespace Spellships.Combat
         {
             combatant = GetComponent<Combatant>();
             positionOf = c => c.transform.position;
-            isHostile = c => c.Team.Value != combatant.Team.Value;
+            // Opposing team, and — when this weapon can't hit towers (creeps) — never a turret.
+            isHostile = c => c.Team.Value != combatant.Team.Value
+                && (config == null || config.targetTurrets || c.Kind != CombatantKind.Turret);
         }
 
         public override void OnNetworkSpawn()
@@ -62,13 +64,7 @@ namespace Spellships.Combat
                 return;
             }
 
-            Combatant target = NearestTargetFinder.FindNearest(
-                transform.position,
-                CombatantRegistry.Combatants,
-                config.range,
-                positionOf,
-                isHostile);
-
+            Combatant target = FindTarget();
             if (target == null)
             {
                 return;
@@ -79,6 +75,26 @@ namespace Spellships.Combat
             OnFired?.Invoke();
         }
 
+        /// <summary>
+        /// Server-side: is there a valid target (in range, opposing team, and not a
+        /// turret when this weapon skips them) right now? A creep's route-follower halts
+        /// while this is true, so "stop to fight" and "open fire" share one rule.
+        /// </summary>
+        public bool HasTargetInRange()
+        {
+            return config != null && FindTarget() != null;
+        }
+
+        private Combatant FindTarget()
+        {
+            return NearestTargetFinder.FindNearest(
+                transform.position,
+                CombatantRegistry.Combatants,
+                config.range,
+                positionOf,
+                isHostile);
+        }
+
         private void FireAt(Combatant target)
         {
             Vector3 origin = muzzle != null ? muzzle.position : transform.position;
@@ -87,7 +103,8 @@ namespace Spellships.Combat
             GameObject projectile = Instantiate(config.projectilePrefab, origin, Quaternion.LookRotation(direction));
             projectile.GetComponent<NetworkObject>().Spawn();
             projectile.GetComponent<Projectile>().Initialize(
-                direction, config.projectileSpeed, config.damage, config.projectileLifetime, combatant.Team.Value);
+                direction, config.projectileSpeed, config.damage, config.projectileLifetime,
+                combatant.Team.Value, !config.targetTurrets);
         }
     }
 }

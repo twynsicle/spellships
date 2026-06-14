@@ -67,7 +67,11 @@ namespace Spellships.World
         public float HeightAt(Vector2 xz)
         {
             float signed = ChannelFieldMath.SignedDistance(xz, segments, out _);
-            return ChannelFieldMath.Height(signed, map.waterY, map.waterChannelDepth, map.landHeight, map.bankWidth);
+            float baseHeight = ChannelFieldMath.Height(signed, map.waterY, map.waterChannelDepth, map.landHeight, map.bankWidth);
+            return baseHeight + ChannelFieldMath.HillElevation(
+                xz.x, xz.y, signed,
+                map.hillHeight, map.hillFrequency, map.hillRampStart, map.hillRampWidth,
+                map.hillOffset.x, map.hillOffset.y);
         }
     }
 }
