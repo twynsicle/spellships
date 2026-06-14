@@ -16,12 +16,13 @@ sync with the code (see the sync rule in `CLAUDE.md`).
   so you point with the mouse and drive with the keyboard, like operating a turret.
   (The old Cinemachine chase cam is disabled; `CinemachineBrain` is off and the
   `FollowCamera` vcam deactivated.)
-- A flat **map** oriented bottom-to-top: the **friendly outpost** sits at the
-  bottom (-Z), the **enemy outpost** at the top (+Z). Both spawn AD units on a
-  timer — friendly ADs are **green**, enemy ADs **red** (`Team` enum, replicated
-  per unit). **One outpost per team** is an assumed invariant: `OutpostSpawner`
-  enforces its `maxAliveEnemies` cap by counting live units *per team* from
-  `TargetRegistry`, so two outposts on the same team would share one cap.
+- A large **water-and-land map** oriented bottom-to-top: grass land cut by **water
+  channels** (the "lane graph") with **sandy shores** on the banks. The **friendly
+  outpost** floats at the bottom lane mouth (-Z, ~−150), the **enemy outpost** at the
+  top (+Z, ~150). Both spawn AD units on a timer — friendly ADs are **green**, enemy
+  ADs **red** (`Team` enum, replicated per unit). **One outpost per team** is an
+  assumed invariant: `OutpostSpawner` enforces its `maxAliveEnemies` cap by counting
+  live units *per team* from `CombatantRegistry`, so two same-team outposts share one cap.
 - Players spawn next to the friendly outpost (`PlayerSpawnPoint` marker +
   `ShipSpawnPlacer`), fanned out by a compact server-assigned spawn slot so
   placement stays dense across reconnects (raw NGO client ids don't).
@@ -40,9 +41,35 @@ sync with the code (see the sync rule in `CLAUDE.md`).
   bottom-right **blip minimap**, five **ability icons** with radial cooldown /
   active-effect sweeps, a bottom-left **speed** value + bar, and a center
   **crosshair** for aiming abilities. (Replaces the old uGUI speed readout.)
-- AD units spawn in a ring that clears the base and is biased toward the map
-  centre (never inside the outpost or on the player spawn), and their colliders
-  are **triggers** so ships plow through units instead of wedging on them.
+- AD units (**creeps**) are assigned a **lane** round-robin at spawn and march its
+  centerline toward the enemy base (friendly forward, enemy in reverse), halting to
+  fire only when an enemy **ship** is in range; on reaching the far base their weapon
+  engages the enemy outpost. Their colliders are **triggers** so ships plow through
+  them instead of wedging.
+
+## World & terrain
+
+- The world is **derived from one authored asset**, `MapLayout`
+  (`Assets/Configs/MapLayout.asset`): lanes (channel centerlines + width), relief
+  params (water level, channel depth, land height, bank width), shore colours, base
+  positions, and turret sites. One source drives the terrain, shores, ship push-back,
+  creep routes, and turret spawns — so reshaping the map (e.g. widening a channel) is
+  a data edit, not geometry work.
+- The **terrain is baked edit-time** from `MapLayout` via
+  `Spellships/Bake Terrain From MapLayout` (`TerrainBaker`): a relief mesh
+  (`Assets/Generated/WorldTerrain.mesh`) of grass plateaus, sloped sandy banks, and
+  sunken channels. The shore is a sand→grass gradient baked into vertex colours and
+  drawn by the `Spellships/TerrainShore` shader (`MapLayout.shoreBlend` tunes the band
+  width), alongside a flat `WorldWater` plane. It's plain static scene geometry (no
+  NetworkObject), and the bake saves the scene; re-bake after editing the map.
+  (`Spellships/Setup/Build World` re-creates the data + wiring.)
+- **Land is impassible via soft push-back, not walls**: `ChannelField` is an
+  allocation-free signed-distance field over the lane segments; `ChannelPushback` on
+  the ship (owner-only, `FixedUpdate`) reads it and nudges a beached ship back toward
+  the channel, growing with intrusion — ships graze shores but never wedge.
+- **Turrets** are per-team lane defences: a stationary `Structure` combatant with a
+  `WeaponController`, **server-spawned** from `MapLayout.turrets` by `TurretPlacer`
+  (friendly guard the south half, enemy the north), destructible like any combatant.
 
 ## Networking model
 
@@ -59,6 +86,10 @@ Built on **Netcode for GameObjects** from day one, but with no lobby:
   validates the slot's cooldown/phase and executes. Per-slot ability timers are
   replicated (a `NetworkList<AbilityTimer>` keyed by absolute server time) so the
   owner's HUD draws cooldown and active-effect sweeps without trusting client time.
+- **Terrain is non-networked static geometry** (deterministically baked, identical on
+  every peer), so it carries no NetworkObject. **Creep movement is server-authoritative**
+  (`RouteFollower` advances the transform on the server; the server-auth
+  `NetworkTransform` replicates it), and **turrets are server-spawned** from the map asset.
 - **Ability hotkeys** are read directly from the new Input System's `Keyboard`
   (`AbilityController`), so abilities work without regenerating the input asset;
   promoting them to dedicated input actions is a clean later step.
@@ -89,6 +120,8 @@ Built on **Netcode for GameObjects** from day one, but with no lobby:
 | `Networking/ClientNetworkTransform` | Owner-authoritative `NetworkTransform` for the ship. |
 | `Ship/ShipInput` | Pure Move-vector → throttle/turn mapping + input reader. |
 | `Ship/ShipMovementController` | Owner-side Rigidbody tank steering; applies the speed-boost multiplier; exposes speed for the HUD. |
+| `Ship/ChannelPushback` | Owner-only soft force keeping the ship in the water channels. |
+| `Ship/PushbackMath` | Pure push-back force curve (unit tested). |
 | `Ship/AbilityController` | Server-auth special abilities (keys 1-4) + slot-0 mirror; replicated per-slot timers; data-driven executors. |
 | `Ship/PlayerSpawnPoint` | Scene marker for where player ships start. |
 | `Ship/ShipSpawnPlacer` | Moves the owner's ship to the spawn point on spawn, fanned out by its server-assigned slot. |
@@ -110,12 +143,21 @@ Built on **Netcode for GameObjects** from day one, but with no lobby:
 | `Combat/Projectile` | Server-spawned straight projectile; damages first opposing combatant hit. |
 | `Combat/ArtilleryProjectile` | Server-spawned arcing shell; AoE blast on impact. |
 | `Enemies/Enemy` | AD unit presentation: green/red tint from its `Combatant` team. |
+| `Enemies/RouteFollower` | Server-only: marches a creep along its assigned lane; halts to fire only for enemy ships. |
+| `Enemies/RouteFollowMath` | Pure waypoint-advance / lane-direction math (unit tested). |
 | `Enemies/SpawnTimer` | Pure interval timer (unit tested). |
-| `Enemies/OutpostSpawner` | Server-only timed AD spawning for its team, capped per team (counts `Unit` combatants). |
+| `Enemies/OutpostSpawner` | Server-only timed AD spawning for its team, capped per team; round-robins spawns across lanes (`LaneCursor`). |
 | `UI/HudController` | Drives the UI Toolkit HUD: minimap blips, ability cooldown sweeps, speed bar, crosshair. |
 | `UI/RadialCooldown` | Custom `VisualElement` drawing a radial cooldown/effect sweep via `Painter2D`. |
 | `UI/MinimapProjection` | Pure world-XZ → normalized minimap projection (unit tested). |
 | `Input/InputSystem_Actions` | Generated input wrapper (lives here so it shares the `Spellships` assembly). |
+| `World/MapLayout` | Authored source of truth: lanes, relief params, bases, turret sites. |
+| `World/ChannelField` / `ChannelFieldMath` | Channel signed-distance field + pure relief/geometry math (unit tested). |
+| `World/ChannelFieldAuthority` | Scene holder that builds the `ChannelField` and exposes it to ships. |
+| `World/TurretPlacer` | Server-spawns turrets from `MapLayout` on server start. |
+| `Editor/World/TerrainBaker` | Edit-time bake: relief mesh with a vertex-colour shore + water plane; saves the scene (menu item). |
+| `Shaders/TerrainShore` | URP lit shader drawing the terrain's baked sand→grass vertex-colour gradient. |
+| `Editor/World/WorldSetup` | One-shot menu setup of the world's configs/prefabs/scene wiring. |
 | `Core/RequireReference` | Helper: fail loud + disable a component when a required serialized reference is unassigned. |
 
 ## Config assets (`Assets/Configs/`)
@@ -124,8 +166,13 @@ All tuning lives in ScriptableObjects, editable in the Inspector:
 
 - `ShipConfig` — forces, turn torque, max speed, damping, health, and the ship's
   `abilities[]` loadout (slots 1-4).
-- `WeaponConfig` — range, cooldown, damage, projectile prefab/speed/lifetime.
+- `WeaponConfig` — range, cooldown, damage, projectile prefab/speed/lifetime. Assets:
+  the ship's `WeaponConfig`, plus `CreepWeapon` (AD units) and `TurretWeapon` (turrets).
 - `OutpostConfig` — enemy prefab, spawn interval, max alive, min/max spawn radius.
+- `UnitConfig` — creep move speed + the enemy-ship range that makes it halt to fire.
+- `PushbackConfig` — soft push-back start distance, force gain, and max force.
+- `MapLayout` — the world's lanes (centerlines + width), relief params (water level,
+  channel depth, land height, bank width), shore colours, base positions, turret sites.
 - `AbilityConfig` — one per special ability: type, cooldown, active duration, and the
   per-type tuning (artillery shots/arc/AoE, speed/damage multipliers, pulse count,
   projectile prefab/speed/lifetime). Four assets: `Ability_Artillery`,
@@ -133,21 +180,23 @@ All tuning lives in ScriptableObjects, editable in the Inspector:
 
 ## Prefabs (`Assets/Prefabs/`)
 
-`Ship` (player), `Enemy` (AD unit), `Projectile`, `ArtilleryProjectile`, `Outpost`.
-Ship/Enemy/Projectile/ArtilleryProjectile are registered network prefabs. **Every
-combatant carries a `Combatant` + `Health`**: the Ship (kind `Ship`, also has
-`AbilityController`), the Enemy (kind `Unit`), and the Outpost (kind `Structure`).
-The two outposts are placed in the scene (`Outpost_Friendly` bottom, `Outpost_Enemy`
-top) with their `Combatant.initialTeam`/`OutpostSpawner.team` set per instance. The
-HUD lives on a `UIDocument` GameObject (with `HudController` + a `PanelSettings`)
+`Ship` (player), `Enemy` (AD unit), `Turret`, `Projectile`, `ArtilleryProjectile`,
+`Outpost`. Ship/Enemy/Turret/Projectile/ArtilleryProjectile are registered network
+prefabs. **Every combatant carries a `Combatant` + `Health`**: the Ship (kind `Ship`,
++ `AbilityController` + `ChannelPushback`), the Enemy (kind `Unit`, + `WeaponController`
++ `RouteFollower`), the Turret (kind `Structure`, + `WeaponController`), and the Outpost
+(kind `Structure`). The two outposts are placed in the scene (`Outpost_Friendly` bottom,
+`Outpost_Enemy` top), repositioned to the lane mouths and given the `MapLayout` so they
+spawn onto lanes; a `WorldRoot` object carries `ChannelFieldAuthority` + `TurretPlacer`.
+The HUD lives on a `UIDocument` GameObject (with `HudController` + a `PanelSettings`)
 sourcing `Assets/UI/Hud.uxml`. The scene is `Assets/Scenes/SampleScene.unity`.
 
 ## Tests
 
 EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnTimer`,
 `ShipInput`, `HealthMath`, `ShieldMath`, `AbilityTimers`, `ArcMath`, `AimResolver`,
-`MinimapProjection`). Run with `/unity-test` (Editor closed) or the in-Editor test
-runner.
+`MinimapProjection`, `ChannelFieldMath`, `RouteFollowMath`, `PushbackMath`,
+`LaneAssignment`). Run with `/unity-test` (Editor closed) or the in-Editor test runner.
 
 ## Not done yet (needs a human / future work)
 
@@ -159,4 +208,10 @@ runner.
 - Cross-team **player** assignment (the ability damage path is PvP-ready, but all
   players currently spawn Friendly, so ships don't yet damage each other).
 - MPPM auto client/host role selection.
-- Ship/enemy behaviour beyond the basics (enemy movement, upgrades, win/loss).
+- Game-feel tuning of the new world: push-back force curve (`PushbackConfig`), creep
+  speed / lane pacing (`UnitConfig`), turret range/damage balance, base ergonomics
+  (spawn harbour, ship fan direction), and exact lane shapes/scale (`MapLayout`).
+- Turret **team tinting** (turrets share one neutral material today; team shows on the
+  minimap) and softer **vertex-blended shorelines** (the grass/sand seam is
+  per-triangle currently).
+- Upgrades and a win/loss condition.

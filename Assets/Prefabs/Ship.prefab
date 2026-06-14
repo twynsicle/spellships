@@ -22,6 +22,7 @@ GameObject:
   - component: {fileID: -2270643184351444691}
   - component: {fileID: 7101424674595425811}
   - component: {fileID: 7762634300839593488}
+  - component: {fileID: 930575948813158884}
   m_Layer: 0
   m_Name: Ship
   m_TagString: Untagged
@@ -318,3 +319,18 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   config: {fileID: 11400000, guid: 6eb7c698aa1433e43bc997c5b634ea5f, type: 2}
   muzzle: {fileID: 0}
+  maxAimRange: 120
+--- !u!114 &930575948813158884
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8748343693216212388}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0220f7f196743ab4cb8ff12d4304ab50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spellships::Spellships.Ship.ChannelPushback
+  ShowTopMostFoldoutHeaderGroup: 1
+  config: {fileID: 11400000, guid: f13a6fd836215a144914d8c18714a258, type: 2}

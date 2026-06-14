@@ -16,6 +16,9 @@ GameObject:
   - component: {fileID: 8743317046379478131}
   - component: {fileID: 1289632335219481704}
   - component: {fileID: 7098415891509029091}
+  - component: {fileID: 3726225852102096789}
+  - component: {fileID: 3832043446755407258}
+  - component: {fileID: 4497471919759571468}
   m_Layer: 0
   m_Name: Enemy
   m_TagString: Untagged
@@ -216,3 +219,47 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   friendlyMaterial: {fileID: 2100000, guid: 706d7371a1ca27f4fa5768d87a47c9c6, type: 2}
   enemyMaterial: {fileID: 2100000, guid: 2e60ed5b00fb21c46b4a3faa8ad67de3, type: 2}
+--- !u!114 &3726225852102096789
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5406810993338386979}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da803164a3259d2428f19d507f2674b4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spellships::Spellships.Combat.Combatant
+  ShowTopMostFoldoutHeaderGroup: 1
+  initialTeam: 0
+  kind: 1
+--- !u!114 &3832043446755407258
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5406810993338386979}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f6df0c408f4b9a3468a50ca75a43664a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spellships::Spellships.Combat.WeaponController
+  ShowTopMostFoldoutHeaderGroup: 1
+  config: {fileID: 11400000, guid: 8575833e7033b8d4c8dac970a66e3ca2, type: 2}
+  muzzle: {fileID: 0}
+--- !u!114 &4497471919759571468
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5406810993338386979}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 268b0b89cb3bddc4e973a239041b5ec1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spellships::Spellships.Enemies.RouteFollower
+  ShowTopMostFoldoutHeaderGroup: 1
+  config: {fileID: 11400000, guid: e1b6d98eca351694ba94c05bf4ba1dd3, type: 2}

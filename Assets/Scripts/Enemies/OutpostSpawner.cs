@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Spellships.Combat;
 using Spellships.Configs;
+using Spellships.World;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -19,7 +20,12 @@ namespace Spellships.Enemies
         [Tooltip("Side this outpost fights for; spawned units inherit it.")]
         [SerializeField] private Team team;
 
+        [Tooltip("Map layout whose lanes spawned units march along. Without it, units " +
+            "fall back to the legacy ring spawn around the outpost.")]
+        [SerializeField] private MapLayout map;
+
         private SpawnTimer timer;
+        private int laneCursor;
 
         public override void OnNetworkSpawn()
         {
@@ -57,10 +63,42 @@ namespace Spellships.Enemies
 
         private void SpawnEnemy()
         {
+            if (map != null && map.lanes != null && map.lanes.Length > 0)
+            {
+                SpawnLaneUnit();
+                return;
+            }
+
+            // Fallback for scenes without a MapLayout: the original ring spawn.
             Vector3 position = transform.position + RandomSpawnOffset();
+            GameObject enemy = Instantiate(config.enemyPrefab, position, Quaternion.identity);
+            enemy.GetComponent<Combatant>().InitialTeam = team; // staged; copied to the NetworkVariable on spawn
+            enemy.GetComponent<NetworkObject>().Spawn();
+        }
+
+        /// <summary>
+        /// Spawns a unit onto the next lane (round-robin) at this team's end of it and
+        /// hands it the route to march: friendly units walk the lane forward, enemy
+        /// units in reverse.
+        /// </summary>
+        private void SpawnLaneUnit()
+        {
+            int lane = laneCursor;
+            laneCursor = LaneCursor.Next(laneCursor, map.lanes.Length);
+
+            Vector2[] route = map.lanes[lane].waypoints;
+            if (route == null || route.Length < 2)
+            {
+                return; // skip a malformed lane rather than spawn a directionless unit
+            }
+
+            int direction = team == Team.Friendly ? 1 : -1;
+            Vector2 start = route[RouteFollowMath.StartIndex(direction, route.Length)];
+            Vector3 position = new Vector3(start.x, map.waterY, start.y) + RandomSpawnOffset();
 
             GameObject enemy = Instantiate(config.enemyPrefab, position, Quaternion.identity);
             enemy.GetComponent<Combatant>().InitialTeam = team; // staged; copied to the NetworkVariable on spawn
+            enemy.GetComponent<RouteFollower>().AssignRoute(route, direction, map.waterY);
             enemy.GetComponent<NetworkObject>().Spawn();
         }
 
@@ -102,6 +140,17 @@ namespace Spellships.Enemies
             Vector3 direction = Quaternion.AngleAxis(Random.Range(-90f, 90f), Vector3.up) * forward;
             float distance = Random.Range(config.minSpawnRadius, config.spawnRadius);
             return direction * distance;
+        }
+    }
+
+    /// <summary>
+    /// Round-robins lane indices so an outpost spreads its spawns evenly across lanes.
+    /// </summary>
+    public static class LaneCursor
+    {
+        public static int Next(int current, int laneCount)
+        {
+            return laneCount <= 0 ? 0 : (current + 1) % laneCount;
         }
     }
 }
