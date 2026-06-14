@@ -20,14 +20,27 @@ namespace Spellships.UI
     public sealed class HudController : MonoBehaviour
     {
         [Header("Minimap")]
-        [Tooltip("World-space half-extent (center to edge) the square minimap covers.")]
-        [SerializeField] private float mapHalfExtent = 60f;
+        [Tooltip("World-space half-extents (center to edge: X, Z). Set to half the world size so " +
+            "the minimap frame matches the map's shape rather than forcing a square.")]
+        [SerializeField] private Vector2 mapHalfExtent = new Vector2(150f, 180f);
 
         [Tooltip("World XZ the minimap is centered on.")]
         [SerializeField] private Vector2 mapCenter = Vector2.zero;
 
-        private static readonly Color FriendlyColor = new Color(0.30f, 0.85f, 0.40f);
-        private static readonly Color EnemyColor = new Color(0.90f, 0.30f, 0.30f);
+        [Tooltip("Baked top-down terrain image drawn behind the blips (run Spellships/Bake Minimap).")]
+        [SerializeField] private Texture2D minimapTerrain;
+
+        // Player ships are boat markers; creeps/structures are dots sized by kind. The local
+        // ship's element is large to give its (faint) camera cone room; the boat itself is
+        // size-capped in MinimapShipMarker so it stays small inside it.
+        private const float ShipMarkerSize = 22f;
+        private const float LocalShipMarkerSize = 52f;
+
+        private static readonly Color FriendlyColor = TeamPalette.Friendly;
+        private static readonly Color EnemyColor = TeamPalette.Enemy;
+        // Creeps/towers/outposts recede behind the bright ships: same hue, lightened toward white.
+        private static readonly Color FriendlyPale = Pale(TeamPalette.Friendly);
+        private static readonly Color EnemyPale = Pale(TeamPalette.Enemy);
         private static readonly Color ActiveOverlay = new Color(0.25f, 0.55f, 1f, 0.55f);
         private static readonly Color CoolingOverlay = new Color(0f, 0f, 0f, 0.62f);
 
@@ -45,6 +58,7 @@ namespace Spellships.UI
 
         private ShipMovementController localShip;
         private AbilityController localAbilities;
+        private Combatant localShipCombatant;
         private bool labelsBound;
         private int lastSpeedText = int.MinValue;
 
@@ -97,6 +111,14 @@ namespace Spellships.UI
             }
 
             minimap = root.Q<VisualElement>("minimap");
+            if (minimap != null && minimapTerrain != null)
+            {
+                // Baked top-down terrain backdrop; blips/markers are children drawn over it. Set
+                // once — re-creating the StyleBackground each frame would allocate. The image and
+                // the panel share the world's aspect, so the default fill registers 1:1 with blip percents.
+                minimap.style.backgroundImage = new StyleBackground(minimapTerrain);
+            }
+
             crosshair = root.Q<VisualElement>("crosshair");
             speedValue = root.Q<Label>("speed-value");
             speedFill = root.Q<VisualElement>("speed-fill");
@@ -151,6 +173,7 @@ namespace Spellships.UI
             }
 
             localAbilities = localShip.GetComponent<AbilityController>();
+            localShipCombatant = localShip.GetComponent<Combatant>();
             labelsBound = false;
             return true;
         }
@@ -256,6 +279,12 @@ namespace Spellships.UI
                 entry.Value.style.display = DisplayStyle.None;
             }
 
+            if (mainCamera == null)
+            {
+                mainCamera = Camera.main;
+            }
+            float cameraYaw = CameraYaw();
+
             IReadOnlyList<Combatant> combatants = CombatantRegistry.Combatants;
             for (int i = 0; i < combatants.Count; i++)
             {
@@ -274,14 +303,43 @@ namespace Spellships.UI
                 blip.style.display = DisplayStyle.Flex;
                 blip.style.left = Length.Percent(normalized.x * 100f);
                 blip.style.top = Length.Percent((1f - normalized.y) * 100f); // +Z is up on screen
-                blip.style.backgroundColor = combatant.Team.Value == Team.Friendly ? FriendlyColor : EnemyColor;
 
-                float size = SizeForKind(combatant.Kind);
-                blip.style.width = size;
-                blip.style.height = size;
+                bool friendly = combatant.Team.Value == Team.Friendly;
+                if (blip is MinimapShipMarker marker)
+                {
+                    // Player ship: a bright boat pointing its heading; the local ship also
+                    // shows a cone for where its camera is looking.
+                    bool isLocal = combatant == localShipCombatant;
+                    float markerSize = isLocal ? LocalShipMarkerSize : ShipMarkerSize;
+                    marker.style.width = markerSize;
+                    marker.style.height = markerSize;
+                    marker.FillColor = friendly ? FriendlyColor : EnemyColor;
+                    marker.SetHeading(combatant.transform.eulerAngles.y);
+                    marker.SetCamera(cameraYaw, isLocal);
+                }
+                else
+                {
+                    // Creeps/towers/outposts: paler dots so the player ships stand out.
+                    blip.style.backgroundColor = friendly ? FriendlyPale : EnemyPale;
+                    float size = SizeForKind(combatant.Kind);
+                    blip.style.width = size;
+                    blip.style.height = size;
+                }
             }
 
             PruneDestroyedBlips();
+        }
+
+        // Where the turret camera looks, as a world yaw (0 = +Z), to orient the local ship's cone.
+        private float CameraYaw()
+        {
+            if (mainCamera == null)
+            {
+                return 0f;
+            }
+
+            Vector3 forward = mainCamera.transform.forward;
+            return Mathf.Atan2(forward.x, forward.z) * Mathf.Rad2Deg;
         }
 
         private VisualElement GetOrCreateBlip(Combatant combatant)
@@ -291,8 +349,19 @@ namespace Spellships.UI
                 return existing;
             }
 
-            var blip = new VisualElement { pickingMode = PickingMode.Ignore };
-            blip.AddToClassList("minimap__blip");
+            // A combatant's Kind never changes, so the element type stays valid across reuse:
+            // ships get a facing boat marker, everything else a plain dot.
+            VisualElement blip;
+            if (combatant.Kind == CombatantKind.Ship)
+            {
+                blip = new MinimapShipMarker();
+            }
+            else
+            {
+                blip = new VisualElement { pickingMode = PickingMode.Ignore };
+                blip.AddToClassList("minimap__blip");
+            }
+
             blip.style.position = Position.Absolute;
             blip.style.translate = new Translate(Length.Percent(-50f), Length.Percent(-50f));
             minimap.Add(blip);
@@ -326,12 +395,18 @@ namespace Spellships.UI
             switch (kind)
             {
                 case CombatantKind.Structure:
-                    return 11f;
-                case CombatantKind.Ship:
-                    return 8f;
+                    return 11f; // outpost
+                case CombatantKind.Turret:
+                    return 7f;
                 default:
-                    return 5f;
+                    return 5f; // creep
             }
+        }
+
+        // A paler tint of a team colour for non-ship blips: same hue, lightened toward white.
+        private static Color Pale(Color color)
+        {
+            return Color.Lerp(color, Color.white, 0.45f);
         }
 
         private static ShipMovementController FindLocalShip()

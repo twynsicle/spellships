@@ -130,11 +130,12 @@
 }
 
 /* --- Bottom-right minimap --- */
+/* Sized to the world's 300x360 aspect (5:6) so the frame matches the map's shape. */
 .minimap {
     position: absolute;
     right: 24px;
     bottom: 24px;
-    width: 180px;
+    width: 150px;
     height: 180px;
     background-color: rgba(10, 18, 28, 0.78);
     border-radius: 6px;

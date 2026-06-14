@@ -1,0 +1,82 @@
+using Spellships.Combat;
+using Unity.Netcode;
+using UnityEngine;
+
+namespace Spellships.World
+{
+    /// <summary>
+    /// Server-spawns one turret per <see cref="MapLayout.turrets"/> site when the
+    /// server starts, so the layout asset stays the single source of truth for turret
+    /// placement. Spawning dynamically (rather than placing many copies in the scene)
+    /// also sidesteps the duplicate in-scene NetworkObject hash that identical scene
+    /// prefab instances would otherwise collide on at StartHost.
+    /// </summary>
+    public sealed class TurretPlacer : MonoBehaviour
+    {
+        [SerializeField] private MapLayout map;
+
+        [Tooltip("Turret prefab (NetworkObject + Combatant/Health + WeaponController). Must be in the NetworkPrefabs list.")]
+        [SerializeField] private GameObject turretPrefab;
+
+        private bool spawned;
+
+        private void Start()
+        {
+            NetworkManager manager = NetworkManager.Singleton;
+            if (manager == null)
+            {
+                return;
+            }
+
+            if (manager.IsServer)
+            {
+                SpawnTurrets();
+            }
+            else
+            {
+                manager.OnServerStarted += SpawnTurrets;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (NetworkManager.Singleton != null)
+            {
+                NetworkManager.Singleton.OnServerStarted -= SpawnTurrets;
+            }
+        }
+
+        private void SpawnTurrets()
+        {
+            // Guard against a second server start re-spawning the whole set.
+            if (spawned)
+            {
+                return;
+            }
+
+            if (RequireReference.Missing(this, map) || RequireReference.Missing(this, turretPrefab))
+            {
+                return;
+            }
+
+            if (map.turrets == null)
+            {
+                return;
+            }
+
+            var field = new ChannelField(map);
+            for (int i = 0; i < map.turrets.Length; i++)
+            {
+                TurretSite site = map.turrets[i];
+                float y = field.HeightAt(site.position);
+                Vector3 position = new Vector3(site.position.x, y, site.position.y);
+
+                GameObject turret = Instantiate(turretPrefab, position, Quaternion.identity);
+                turret.GetComponent<Combatant>().InitialTeam = site.team;
+                turret.GetComponent<NetworkObject>().Spawn();
+            }
+
+            spawned = true;
+        }
+    }
+}

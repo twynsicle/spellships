@@ -16,6 +16,7 @@ namespace Spellships.Combat
         private float lifetime;
         private float age;
         private Team firedBy;
+        private bool ignoreTurrets;
         private Rigidbody body;
 
         private void Awake()
@@ -24,11 +25,14 @@ namespace Spellships.Combat
         }
 
         /// <summary>Server-only. Sets the projectile in motion. Call after Spawn().</summary>
-        public void Initialize(Vector3 direction, float speed, float damageAmount, float lifetimeSeconds, Team team)
+        /// <param name="passThroughTurrets">When true (creep fire) the shell sails through
+        /// turrets without harming them — creeps can't attack towers.</param>
+        public void Initialize(Vector3 direction, float speed, float damageAmount, float lifetimeSeconds, Team team, bool passThroughTurrets = false)
         {
             damage = damageAmount;
             lifetime = lifetimeSeconds;
             firedBy = team;
+            ignoreTurrets = passThroughTurrets;
             body.linearVelocity = direction.normalized * speed;
         }
 
@@ -51,6 +55,15 @@ namespace Spellships.Combat
             if (!IsServer)
             {
                 return;
+            }
+
+            if (ignoreTurrets)
+            {
+                Combatant hit = other.GetComponentInParent<Combatant>();
+                if (hit != null && hit.Kind == CombatantKind.Turret)
+                {
+                    return; // creep shells sail through towers, leaving them unharmed
+                }
             }
 
             if (!DamageResolver.TryDamage(other, firedBy, damage))
