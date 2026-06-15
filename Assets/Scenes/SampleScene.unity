@@ -16627,7 +16627,7 @@ Transform:
   m_GameObject: {fileID: 1091278738}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0.3, z: -140}
+  m_LocalPosition: {x: 4, y: 0.3, z: -145}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -26282,6 +26282,7 @@ GameObject:
   - component: {fileID: 1774054202}
   - component: {fileID: 1774054201}
   - component: {fileID: 1774054200}
+  - component: {fileID: 1774054203}
   m_Layer: 0
   m_Name: WorldRoot
   m_TagString: Untagged
@@ -26331,6 +26332,23 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1774054203
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1774054199}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cd17343248fab994788cca3cf9e94380, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spellships::Spellships.Combat.ImpactVfxPool
+  waterSplashPrefab: {fileID: 8175884201778679399, guid: 392de065db4e11341b6569174625bb11, type: 3}
+  waterPoolSize: 40
+  waterLevel: 0
+  woodHitPrefab: {fileID: 1979137927179034914, guid: 7ccf6a2433c72b642b6ad05efbfae17f, type: 3}
+  woodPoolSize: 24
 --- !u!1001 &1776679752
 PrefabInstance:
   m_ObjectHideFlags: 0

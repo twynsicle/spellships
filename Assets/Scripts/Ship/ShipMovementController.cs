@@ -89,6 +89,12 @@ namespace Spellships.Ship
             // A/D yaw the ship about its up axis.
             body.AddTorque(transform.up * (currentInput.Turn * config.turnTorque), ForceMode.Acceleration);
 
+            // Keel grip: resist sideways skid so the hull tracks its heading instead of
+            // sliding like a puck. Frame-rate independent; applied before the speed clamp
+            // below so the cap still bounds the gripped velocity.
+            body.linearVelocity = KeelMath.ApplyGrip(
+                body.linearVelocity, transform.forward, config.lateralGrip, config.forwardDrag, Time.fixedDeltaTime);
+
             // The speed-boost ability raises the cap while active (server-decided,
             // replicated to the owner); without it the multiplier is 1.
             float speedMultiplier = abilities != null ? abilities.CurrentSpeedMultiplier : 1f;

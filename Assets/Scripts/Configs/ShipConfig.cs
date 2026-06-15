@@ -29,6 +29,15 @@ namespace Spellships.Configs
         [Tooltip("Rigidbody angular damping; higher values stop turning sooner.")]
         public float angularDamping = 3f;
 
+        [Header("Handling")]
+        [Tooltip("Keel grip (1/s): how fast sideways skid is bled off so the hull tracks " +
+            "its heading instead of sliding like a puck. Higher = grippier. Light keel: 6-10.")]
+        public float lateralGrip = 8f;
+
+        [Tooltip("Extra forward drag (1/s) on top of Rigidbody linear damping. Keep near 0 " +
+            "to preserve crisp throttle response and turn-in-place; raise for a heavier stop.")]
+        public float forwardDrag = 0f;
+
         [Header("Durability")]
         [Tooltip("Maximum (and starting) health of the ship.")]
         public float maxHealth = 100f;

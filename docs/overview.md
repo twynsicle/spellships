@@ -45,8 +45,9 @@ sync with the code (see the sync rule in `CLAUDE.md`).
   active-effect sweeps, a bottom-left **speed** value + bar, and a center **crosshair** for aiming
   abilities.
 - AD units (**creeps**) spawn in **waves** from a **fixed point on each lane** — a burst of pulses
-  (one unit per lane each, ~1s apart) then a pause before the next group — and march their centerline
-  toward the enemy base (friendly forward, enemy in reverse), **halting to fight whenever their weapon has
+  (one unit per lane each, ~1s apart) then a pause before the next group — and march down their lane
+  toward the enemy base (friendly forward, enemy in reverse) — each holding a **fixed sideways slot** so a
+  wave fans into a band with the two teams riding opposite sides — **halting to fight whenever their weapon has
   a valid target** — an enemy creep, ship, or the enemy outpost — and resuming once none remain.
   They **ignore turrets entirely** (can't target or damage them, won't stop for them), so a tower
   never stalls a lane push; on reaching the far base their weapon engages the enemy outpost. Their
@@ -137,9 +138,13 @@ Built on **Netcode for GameObjects** from day one, but with no lobby:
 | `Networking/GameBootstrap` | Auto-starts Host on Play (no lobby). |
 | `Networking/ClientNetworkTransform` | Owner-authoritative `NetworkTransform` for the ship. |
 | `Ship/ShipInput` | Pure Move-vector → throttle/turn mapping + input reader. |
-| `Ship/ShipMovementController` | Owner-side Rigidbody tank steering; applies the speed-boost multiplier; exposes speed for the HUD. |
+| `Ship/ShipMovementController` | Owner-side Rigidbody tank steering; applies keel lateral-grip (`KeelMath`) so the hull tracks its heading instead of skidding; applies the speed-boost multiplier; exposes speed for the HUD. |
 | `Ship/ChannelPushback` | Owner-only soft force keeping the ship in the water channels. |
 | `Ship/PushbackMath` | Pure push-back force curve (unit tested). |
+| `Ship/KeelMath` | Pure keel/lateral-grip velocity model — frame-rate-independently bleeds sideways skid so the hull tracks its heading (unit tested). |
+| `Ship/BobOnWater` | Visual-only buoyancy on the ship's `Visual` child: heave + pitch/roll sampled from `WaterWaves` at the ship's position so the bob rides the same swell the water shows; never touches physics or replication. |
+| `Ship/ShipWake` | Drives a foam-wake particle trail from the hull's actual world-space speed (reads its own transform delta, so it works on owner and remote peers); pins the foam to the water surface so it never floats up with an elevated hull root; on the player ship and the creeps; no networking or physics. |
+| `World/WaterWaves` | Pure shared water surface — a sum of directional sine waves giving height + normal at any world XZ/time. Mirrored in the `Spellships/Water` shader (shimmer + crest foam) and read by `BobOnWater` so the bob and the visible water agree (unit tested). |
 | `Ship/AbilityController` | Server-auth special abilities (keys 1-4) + slot-0 mirror; replicated per-slot timers; data-driven executors. |
 | `Ship/PlayerSpawnPoint` | Scene marker for where player ships start. |
 | `Ship/ShipSpawnPlacer` | Moves the owner's ship to the spawn point on spawn, fanned out by its server-assigned slot. |
@@ -158,14 +163,15 @@ Built on **Netcode for GameObjects** from day one, but with no lobby:
 | `Combat/AimResolver` | Pure screen-center → ground-plane aim point (unit tested). |
 | `Combat/NearestTargetFinder` | Pure nearest-in-range search with optional filter (unit tested). |
 | `Combat/WeaponController` | Server-only auto-target (opposing team) + fire on cooldown; team from `Combatant`. `WeaponConfig.targetTurrets=false` makes a creep skip towers; exposes `HasTargetInRange` for the route-follower's halt test. |
-| `Combat/Projectile` | Server-spawned straight projectile (small black cannonball); damages the first opposing combatant hit, but passes through turrets when fired by a creep. |
-| `Combat/ArtilleryProjectile` | Server-spawned arcing shell; AoE blast on impact. |
+| `Combat/Projectile` | Server-spawned straight projectile (small black cannonball); damages the first opposing combatant hit, but passes through turrets when fired by a creep. Optional per-instance bullet-drop (gravity + despawn at the water plane) lets the radial burst's pellets arc into the sea; the server tags what it hit (`ImpactKind`) so a water spurt plays on a sea landing and wood splinters on a hull hit. |
+| `Combat/ArtilleryProjectile` | Server-spawned arcing shell; AoE blast on impact. Sails through scenery (incl. the seabed collider) and detonates on the water plane (a plume) or an enemy hull (splinters), tagged via `ImpactKind`. |
+| `Combat/ImpactVfxPool` | Client-local pools of cosmetic impact effects keyed by `ImpactKind` — an upward water spurt where a shell lands in the sea, brown wood splinters fired along the shot's direction where it hits a hull. Played off the replicated despawn (no NetworkObject or RPC); a domain-reload-safe singleton on `WorldRoot`, pools sized past a full radial burst. |
 | `Combat/TeamColorAccent` | Tints a combatant's team-accent material slots (boat **sail**, building **roof**/**flags**) by `Combatant` team via a per-slot `MaterialPropertyBlock` (colours from `TeamPalette`); accent slots matched by material name (empty list = whole model). On Enemy/Outpost/Turret. |
 | `Combat/TeamPalette` | Canonical per-team display colours (friendly **blue**, enemy **red**), shared by `TeamColorAccent` and the minimap blips so the two never drift. |
-| `Enemies/RouteFollower` | Server-only: marches a creep along its assigned lane, turning to face its travel direction (so enemy units, who walk it in reverse, lead with the bow); halts while its `WeaponController` has a target in range (stops for creeps/ships/outposts, never towers) and resumes when clear. |
+| `Enemies/RouteFollower` | Server-only: marches a creep along its assigned lane, turning to face its travel direction (so enemy units, who walk it in reverse, lead with the bow); halts while its `WeaponController` has a target in range (stops for creeps/ships/outposts, never towers) and resumes when clear. Each unit tracks a **fixed lateral slot** off the centerline (assigned at spawn), travelling its own parallel sub-lane, so a wave fans into a band across the lane instead of funnelling single-file onto the centerline — seeking the bare waypoint would snap every unit onto the centre and collapse the spread. The slot's sign is the travel-perpendicular, so the two teams ride opposite sides and meet down the middle. A light bounded separation keeps units sharing a slot from stacking nose-to-tail; facing comes from the stable lane-segment direction (no weaving or flipping). |
 | `Enemies/RouteFollowMath` | Pure waypoint-advance / lane-direction math (unit tested). |
 | `Enemies/SpawnGroupTimer` | Pure wave-cadence timer: a burst of pulses spaced apart, then a longer gap before the next group (unit tested). |
-| `Enemies/OutpostSpawner` | Server-only wave spawner for its team (`SpawnGroupTimer`): each pulse releases one unit at a fixed point on **every** lane; capped per team as a safety ceiling. |
+| `Enemies/OutpostSpawner` | Server-only wave spawner for its team (`SpawnGroupTimer`): each pulse releases one unit on **every** lane, each given a random lateral slot (used for both its spawn position and its `RouteFollower` offset) so the wave starts already fanned across the lane; capped per team as a safety ceiling. |
 | `UI/HudController` | Drives the UI Toolkit HUD: minimap (terrain backdrop + ship boat-markers with a local camera cone + paler unit/structure dots), ability cooldown sweeps, speed bar, crosshair. |
 | `UI/RadialCooldown` | Custom `VisualElement` drawing a radial cooldown/effect sweep via `Painter2D`. |
 | `UI/MinimapProjection` | Pure world-XZ → normalized minimap projection over a per-axis rectangle, so the frame matches the map's shape (unit tested). |
@@ -179,16 +185,18 @@ Built on **Netcode for GameObjects** from day one, but with no lobby:
 | `Editor/World/DecorationScatter` | Edit-time, seeded scatter of Quaternius decoration props (shore palms/clutter + inland trees/rocks) under `WorldDecor`; seated on the relief, clear of water/bases/turrets (menu item). |
 | `Editor/World/MinimapBaker` | Edit-time bake of the top-down **terrain image** for the minimap backdrop (`Spellships/Bake Minimap`): frames to the HUD's map extent and auto-assigns the PNG to `HudController`. Re-run after re-baking terrain. |
 | `Shaders/TerrainShore` | URP lit shader drawing the terrain's baked sand→grass vertex-colour gradient. |
+| `Shaders/Water` | Custom URP transparent **cel-shaded** low-poly water: depth-faded colour quantised into flat bands, the moving wave normal (shared with `WaterWaves`) stepped into facets, crisp white wave-crest + shoreline foam, fresnel + a hard sun glint. Depth-driven opacity — translucent at the shallow shore (gradual sand blend), opaque in the channel (so the hull shadow doesn't show twice). Degrades to a flat cel surface where the depth texture is off (mobile). |
 | `Editor/World/WorldSetup` | One-shot menu setup of the world's configs/prefabs/scene wiring. |
 | `Editor/ArtSetup` | Menu `Spellships/Setup/Apply Quaternius Art`: swaps the placeholder primitives on the combatant prefabs for the Quaternius models (each a uniformly scaled `Visual` child; folds the old root scale onto the collider; binds the pirate atlas). Re-runnable; the per-model scale/yaw/offset table is the place to tune placement. |
+| `Editor/VfxSetup` | Menu `Spellships/Setup/Build Impact VFX`: builds the soft particle sprite, the water-spurt/wood-hit particle materials, and their ParticleSystem prefabs from code. Re-runnable and **GUID-stable** (modifies assets in place, never delete+recreate) so dependents like the wakes don't break to magenta. |
 | `Core/RequireReference` | Helper: fail loud + disable a component when a required serialized reference is unassigned. |
 
 ## Config assets (`Assets/Configs/`)
 
 All tuning lives in ScriptableObjects, editable in the Inspector:
 
-- `ShipConfig` — forces, turn torque, max speed, damping, health, and the ship's
-  `abilities[]` loadout (slots 1-4).
+- `ShipConfig` — forces, turn torque, max speed, damping, **keel handling**
+  (`lateralGrip`, `forwardDrag`), health, and the ship's `abilities[]` loadout (slots 1-4).
 - `WeaponConfig` — range, cooldown, damage, `targetTurrets` (off for `CreepWeapon` so creeps
   ignore towers), projectile prefab/speed/lifetime. Assets: the ship's `WeaponConfig`, plus
   `CreepWeapon` (AD units) and `TurretWeapon` (turrets).
@@ -201,8 +209,8 @@ All tuning lives in ScriptableObjects, editable in the Inspector:
   shore colours, base positions, turret sites, and decoration scatter params (spacing, shore
   margin, clearance, seed).
 - `AbilityConfig` — one per special ability: type, cooldown, active duration, and the
-  per-type tuning (artillery shots/arc/AoE, speed/damage multipliers, pulse count,
-  projectile prefab/speed/lifetime). Four assets: `Ability_Artillery`,
+  per-type tuning (artillery shots/arc/AoE, speed/damage multipliers, pulse count + radial
+  launch pitch, projectile prefab/speed/lifetime). Four assets: `Ability_Artillery`,
   `Ability_SpeedBoost`, `Ability_Shield`, `Ability_Pulse`.
 
 ## Prefabs (`Assets/Prefabs/`)
@@ -214,7 +222,10 @@ prefabs. **Every combatant carries a `Combatant` + `Health`**: the Ship (kind `S
 + `RouteFollower`), the Turret (kind `Turret`, + `WeaponController`), and the Outpost
 (kind `Structure`). The two outposts are placed in the scene (`Outpost_Friendly` bottom,
 `Outpost_Enemy` top), repositioned to the lane mouths and given the `MapLayout` so they
-spawn onto lanes; a `WorldRoot` object carries `ChannelFieldAuthority` + `TurretPlacer`.
+spawn onto lanes; a `WorldRoot` object carries `ChannelFieldAuthority` + `TurretPlacer` +
+`ImpactVfxPool` (the local impact-VFX pools, fed the `WaterSplash` and `WoodHit` ParticleSystem
+prefabs). The ship's `Visual` child carries `BobOnWater`; a `Wake` child carries `ShipWake` + a
+foam particle system (the Enemy creep prefab carries a smaller `Wake` too).
 The HUD lives on a `UIDocument` GameObject (with `HudController` + a `PanelSettings`)
 sourcing `Assets/UI/Hud.uxml`. The scene is `Assets/Scenes/SampleScene.unity`.
 
@@ -232,7 +243,8 @@ keeps its gameplay size).
 
 EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
 `ShipInput`, `HealthMath`, `ShieldMath`, `AbilityTimers`, `ArcMath`, `AimResolver`,
-`MinimapProjection`, `ChannelFieldMath`, `RouteFollowMath`, `PushbackMath`). Run with
+`MinimapProjection`, `ChannelFieldMath`, `RouteFollowMath`, `PushbackMath`, `KeelMath`,
+`WaterWaves`). Run with
 `/unity-test` (Editor closed) or the in-Editor test runner.
 
 ## Not done yet (needs a human / future work)
@@ -245,7 +257,15 @@ EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
 - Game-feel tuning of movement and the turret camera — `ShipAimCamera` (on the Main
   Camera) exposes `distance`, `pivotHeight`, the pitch range, mouse `sensitivity`,
   and `invertVertical`; the defaults are a first pass and will want tuning to taste.
-- Ability balance, VFX/SFX, and real HUD icon art (placeholders for now).
+- Ability balance and real HUD icon art (placeholders for now). Impact VFX (`ImpactVfxPool`:
+  water spurt + brown wood splinters) and ship wakes (`ShipWake`) are in and fully local; the
+  ParticleSystem looks are first-pass — rebuild via `Spellships/Setup/Build Impact VFX` and tune
+  the prefabs. No SFX yet.
+- **Water** uses a custom stylised shader (`Spellships/Water`) with procedural waves + crest foam
+  shared with `WaterWaves` (so the ship bob rides the same swell); colour / foam / wave-strength
+  are first-pass to-taste values, and mobile needs depth + opaque textures on for foam/refraction
+  (off by default → flat fresnel fallback). Bob and wake amplitudes and the radial-burst arc
+  (`Ability_Pulse` speed/lifetime/pitch) are first-pass too.
 - Promote ability hotkeys from raw `Keyboard` reads to dedicated input actions.
 - Cross-team **player** assignment (the ability damage path is PvP-ready, but all
   players currently spawn Friendly, so ships don't yet damage each other).
@@ -253,5 +273,8 @@ EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
 - Game-feel tuning of the new world: push-back force curve (`PushbackConfig`), creep
   speed / lane pacing (`UnitConfig`), turret range/damage balance, base ergonomics
   (spawn harbour, ship fan direction), and exact lane shapes/scale (`MapLayout`).
+- Creep anti-stacking is **fixed lateral lane slots** + a light bounded **separation** (`RouteFollower`) —
+  a wave fans across its lane and the two teams keep to opposite sides, but units don't truly path around
+  arbitrary obstacles; a NavMesh/steering pass is a later upgrade.
 - Softer **vertex-blended shorelines** (the grass/sand seam is per-triangle currently).
 - Upgrades and a win/loss condition.

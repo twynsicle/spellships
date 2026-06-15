@@ -16,6 +16,6 @@ MonoBehaviour:
   groupSize: 5
   pulseInterval: 1
   groupGap: 10
-  maxAliveEnemies: 30
+  maxAliveEnemies: 75
   minSpawnRadius: 3
   spawnRadius: 7

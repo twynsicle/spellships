@@ -13,14 +13,12 @@ MonoBehaviour:
   m_Name: Ability_Pulse
   m_EditorClassIdentifier: Spellships::Spellships.Configs.AbilityConfig
   type: 3
-  displayName: Pulse
   keyLabel: 4
-  icon: {fileID: 0}
   cooldown: 5
   activeDuration: 0
   projectilePrefab: {fileID: 5599624188522313546, guid: 04560679f3557f54e9c4968ebbac5396, type: 3}
-  projectileSpeed: 16
-  projectileLifetime: 0.4
+  projectileSpeed: 12
+  projectileLifetime: 1.5
   damage: 8
   shotCount: 3
   shotInterval: 0.5
@@ -28,5 +26,6 @@ MonoBehaviour:
   aoeRadius: 5
   aoeDamage: 40
   projectileCount: 30
+  radialLaunchPitch: 18
   speedMultiplier: 2
   damageMultiplier: 0.5
