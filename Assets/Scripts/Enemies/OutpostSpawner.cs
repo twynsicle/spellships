@@ -31,6 +31,15 @@ namespace Spellships.Enemies
         // waypoint, begin at distinct points instead of stacked on top of each other.
         private const float SpawnInset = 8f;
 
+        // Each unit holds a fixed sideways slot in [MinLaneOffset, MaxLaneOffset] off the lane
+        // centreline, on its own team's side (the side falls out of the travel-direction
+        // perpendicular). This fans a wave into a band the width of the lane instead of a
+        // single-file line down the centre, where the two teams would otherwise pile head-on.
+        // The spawner sets the spawn position and the unit's RouteFollower offset from the one
+        // value, so the unit starts already in its slot with no sideways snap as it sets off.
+        private const float MinLaneOffset = 0.5f;
+        private const float MaxLaneOffset = 6f;
+
         private SpawnGroupTimer schedule;
 
         public override void OnNetworkSpawn()
@@ -102,12 +111,20 @@ namespace Spellships.Enemies
             int nextIndex = RouteFollowMath.NextIndex(startIndex, direction, route.Length);
             Vector2 start = route[startIndex];
             Vector2 heading = route[nextIndex] - start;
-            Vector2 spot = heading.sqrMagnitude > 1e-4f ? start + heading.normalized * SpawnInset : start;
+
+            float lateralOffset = Random.Range(MinLaneOffset, MaxLaneOffset);
+            Vector2 spot = start;
+            if (heading.sqrMagnitude > 1e-4f)
+            {
+                Vector2 forward = heading.normalized;
+                Vector2 side = new Vector2(-forward.y, forward.x);
+                spot = start + forward * SpawnInset + side * lateralOffset;
+            }
             Vector3 position = new Vector3(spot.x, map.waterY, spot.y);
 
             GameObject enemy = Instantiate(config.enemyPrefab, position, Quaternion.identity);
             enemy.GetComponent<Combatant>().InitialTeam = team; // staged; copied to the NetworkVariable on spawn
-            enemy.GetComponent<RouteFollower>().AssignRoute(route, direction, map.waterY);
+            enemy.GetComponent<RouteFollower>().AssignRoute(route, direction, map.waterY, lateralOffset);
             enemy.GetComponent<NetworkObject>().Spawn();
         }
 

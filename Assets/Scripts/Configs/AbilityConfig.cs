@@ -76,6 +76,10 @@ namespace Spellships.Configs
         [Tooltip("How many projectiles fan out around the ship.")]
         public int projectileCount = 30;
 
+        [Tooltip("Upward launch angle (deg) for radial-burst pellets so they arc out and " +
+            "splash into the sea instead of flying flat and vanishing. 0 = flat (legacy).")]
+        public float radialLaunchPitch = 18f;
+
         [Header("Self buff")]
         [Tooltip("Speed multiplier while a Speed Boost is active (e.g. 2 = double).")]
         public float speedMultiplier = 2f;

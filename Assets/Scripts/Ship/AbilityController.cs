@@ -374,17 +374,23 @@ namespace Spellships.Ship
 
             Vector3 origin = muzzle != null ? muzzle.position : transform.position;
             float step = 360f / cfg.projectileCount;
+            float pitchRad = cfg.radialLaunchPitch * Mathf.Deg2Rad;
 
             for (int i = 0; i < cfg.projectileCount; i++)
             {
-                Vector3 direction = Quaternion.AngleAxis(step * i, Vector3.up) * transform.forward;
-                direction.y = 0f;
-                direction.Normalize();
+                Vector3 flat = Quaternion.AngleAxis(step * i, Vector3.up) * transform.forward;
+                flat.y = 0f;
+                flat.Normalize();
 
-                GameObject pellet = Instantiate(cfg.projectilePrefab, origin + direction, Quaternion.LookRotation(direction));
+                // Tilt the shot up so gravity arcs it out and drops it into the sea.
+                Vector3 direction = flat * Mathf.Cos(pitchRad) + Vector3.up * Mathf.Sin(pitchRad);
+
+                GameObject pellet = Instantiate(cfg.projectilePrefab, origin + flat, Quaternion.LookRotation(direction));
                 pellet.GetComponent<NetworkObject>().Spawn();
+                // Splash plane is the water surface (y=0) — the same plane ability aim assumes.
                 pellet.GetComponent<Projectile>().Initialize(
-                    direction, cfg.projectileSpeed, cfg.damage, cfg.projectileLifetime, combatant.Team.Value);
+                    direction, cfg.projectileSpeed, cfg.damage, cfg.projectileLifetime,
+                    combatant.Team.Value, passThroughTurrets: false, useGravity: true, splashPlaneY: 0f);
             }
         }
 

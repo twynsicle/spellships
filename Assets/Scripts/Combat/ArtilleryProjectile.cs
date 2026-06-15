@@ -26,6 +26,9 @@ namespace Spellships.Combat
         private float age;
         private bool detonated;
 
+        // What this shell detonated on (server-decided), read on every peer for the right effect.
+        private readonly NetworkVariable<ImpactKind> impact = new NetworkVariable<ImpactKind>(ImpactKind.None);
+
         private void Awake()
         {
             body = GetComponent<Rigidbody>();
@@ -42,6 +45,13 @@ namespace Spellships.Combat
             body.linearVelocity = velocity;
         }
 
+        public override void OnNetworkDespawn()
+        {
+            // Cosmetic, on every peer: a water plume when the shell ends on the sea, wood
+            // splinters when it detonates on a hull. The server tags it just before despawn.
+            ImpactVfxPool.Instance?.Play(impact.Value, transform.position, transform.forward);
+        }
+
         private void Update()
         {
             if (!IsServer || detonated)
@@ -52,13 +62,15 @@ namespace Spellships.Combat
             age += Time.deltaTime;
             if (age >= maxLifetime)
             {
+                impact.Value = ImpactKind.Water;
                 Detonate();
                 return;
             }
 
-            // Once descending, detonate as it reaches the aim plane.
+            // Once descending, detonate as it reaches the aim plane (the water surface).
             if (body.linearVelocity.y < 0f && transform.position.y <= groundY)
             {
+                impact.Value = ImpactKind.Water;
                 Detonate();
             }
         }
@@ -70,13 +82,16 @@ namespace Spellships.Combat
                 return;
             }
 
-            // Sail over allies; detonate on the first opposing combatant or scenery.
+            // Only an enemy combatant ends the shell early; it sails through scenery (including
+            // the seabed/terrain collider under the water) so the descend check lands it on the
+            // water surface rather than detonating it underground out of sight.
             Combatant combatant = other.GetComponentInParent<Combatant>();
-            if (combatant != null && combatant.Team.Value == firedBy)
+            if (combatant == null || combatant.Team.Value == firedBy)
             {
                 return;
             }
 
+            impact.Value = ImpactKind.Wood;
             Detonate();
         }
 
