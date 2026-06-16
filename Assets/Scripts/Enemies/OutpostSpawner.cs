@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Spellships.Combat;
 using Spellships.Configs;
+using Spellships.Match;
 using Spellships.World;
 using Unity.Netcode;
 using UnityEngine;
@@ -64,6 +65,13 @@ namespace Spellships.Enemies
             // Guard against running before OnNetworkSpawn (in-scene objects tick
             // from scene load) and on any non-server instance.
             if (!IsServer || schedule == null)
+            {
+                return;
+            }
+
+            // Creeps only push while a match is actually running.
+            MatchController match = MatchController.Instance;
+            if (match == null || match.Phase != MatchPhase.InProgress)
             {
                 return;
             }
@@ -149,7 +157,7 @@ namespace Spellships.Enemies
         /// </summary>
         private int CountAlive()
         {
-            IReadOnlyList<Combatant> combatants = CombatantRegistry.Combatants;
+            IReadOnlyList<Combatant> combatants = MatchController.Combatants;
             int count = 0;
             for (int i = 0; i < combatants.Count; i++)
             {

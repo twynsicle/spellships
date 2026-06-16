@@ -13,6 +13,10 @@ namespace Spellships.Combat
         [Tooltip("Maximum (and starting) health.")]
         [SerializeField] private float maxHealth = 100f;
 
+        [Tooltip("If false, this object survives reaching zero health — it still raises OnDied " +
+            "but isn't despawned, so the match can revive it on rematch. Bases set this false.")]
+        [SerializeField] private bool despawnOnDeath = true;
+
         /// <summary>Current health, written by the server and readable by all.</summary>
         public readonly NetworkVariable<float> Current = new NetworkVariable<float>();
 
@@ -58,10 +62,19 @@ namespace Spellships.Combat
             if (HealthMath.IsDead(Current.Value))
             {
                 OnDied?.Invoke(this);
-                if (NetworkObject.IsSpawned)
+                if (despawnOnDeath && NetworkObject.IsSpawned)
                 {
                     NetworkObject.Despawn();
                 }
+            }
+        }
+
+        /// <summary>Server-only. Restores full health (used to revive a base for a rematch).</summary>
+        public void ResetToFull()
+        {
+            if (IsServer)
+            {
+                Current.Value = maxHealth;
             }
         }
     }

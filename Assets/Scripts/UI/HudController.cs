@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Spellships.Combat;
 using Spellships.Configs;
+using Spellships.Match;
 using Spellships.Ship;
 using Unity.Netcode;
 using UnityEngine;
@@ -52,6 +53,11 @@ namespace Spellships.UI
         private Camera mainCamera;
         private bool built;
 
+        private VisualElement matchBanner;
+        private Label matchBannerTitle;
+        private Label matchBannerSubtitle;
+        private bool? lastBannerWon;
+
         private readonly AbilitySlot[] abilitySlots = new AbilitySlot[AbilityController.SlotCount];
         private readonly Dictionary<Combatant, VisualElement> blips = new Dictionary<Combatant, VisualElement>();
         private readonly List<Combatant> staleBlips = new List<Combatant>();
@@ -84,6 +90,8 @@ namespace Spellships.UI
             {
                 return;
             }
+
+            UpdateMatchBanner();
 
             if (!AcquireLocalShip())
             {
@@ -122,6 +130,10 @@ namespace Spellships.UI
             crosshair = root.Q<VisualElement>("crosshair");
             speedValue = root.Q<Label>("speed-value");
             speedFill = root.Q<VisualElement>("speed-fill");
+
+            matchBanner = root.Q<VisualElement>("match-banner");
+            matchBannerTitle = root.Q<Label>("match-banner-title");
+            matchBannerSubtitle = root.Q<Label>("match-banner-subtitle");
 
             VisualElement abilityBar = root.Q<VisualElement>("ability-bar");
             if (abilityBar != null)
@@ -266,6 +278,48 @@ namespace Spellships.UI
             crosshair.style.opacity = onWater ? 1f : 0.3f;
         }
 
+        // Show a Victory/Defeat banner while the match is over. The local player is always on the
+        // Friendly team, so the outcome is just whether Friendly won. Writes only on a change.
+        private void UpdateMatchBanner()
+        {
+            if (matchBanner == null)
+            {
+                return;
+            }
+
+            MatchController match = MatchController.Instance;
+            bool ended = match != null && match.Phase == MatchPhase.Ended;
+            if (!ended)
+            {
+                if (lastBannerWon.HasValue)
+                {
+                    matchBanner.style.display = DisplayStyle.None;
+                    lastBannerWon = null;
+                }
+
+                return;
+            }
+
+            bool won = match.Winner == Team.Friendly;
+            if (lastBannerWon == won)
+            {
+                return;
+            }
+
+            lastBannerWon = won;
+            matchBanner.style.display = DisplayStyle.Flex;
+            if (matchBannerTitle != null)
+            {
+                matchBannerTitle.text = won ? "Victory" : "Defeat";
+                matchBannerTitle.style.color = won ? FriendlyColor : EnemyColor;
+            }
+
+            if (matchBannerSubtitle != null)
+            {
+                matchBannerSubtitle.text = "Next match starting…";
+            }
+        }
+
         private void UpdateMinimap()
         {
             if (minimap == null)
@@ -285,7 +339,7 @@ namespace Spellships.UI
             }
             float cameraYaw = CameraYaw();
 
-            IReadOnlyList<Combatant> combatants = CombatantRegistry.Combatants;
+            IReadOnlyList<Combatant> combatants = MatchController.Combatants;
             for (int i = 0; i < combatants.Count; i++)
             {
                 Combatant combatant = combatants[i];

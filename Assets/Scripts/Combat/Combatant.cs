@@ -1,3 +1,4 @@
+using Spellships.Match;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -72,12 +73,12 @@ namespace Spellships.Combat
 
             // Register on every peer: the server scans this for targeting, each
             // client scans it for the minimap.
-            CombatantRegistry.Register(this);
+            MatchController.Instance?.Registry.Register(this);
         }
 
         public override void OnNetworkDespawn()
         {
-            CombatantRegistry.Unregister(this);
+            MatchController.Instance?.Registry.Unregister(this);
         }
     }
 }

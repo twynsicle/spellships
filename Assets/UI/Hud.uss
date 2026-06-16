@@ -150,3 +150,25 @@
     height: 6px;
     border-radius: 50%;
 }
+
+/* --- Center match outcome banner (Victory/Defeat) --- */
+.match-banner {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 42%;
+    align-items: center;
+    display: none;
+}
+
+.match-banner__title {
+    font-size: 72px;
+    -unity-font-style: bold;
+    color: rgb(235, 240, 245);
+}
+
+.match-banner__subtitle {
+    font-size: 20px;
+    color: rgba(235, 240, 245, 0.85);
+    margin-top: 6px;
+}

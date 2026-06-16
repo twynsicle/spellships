@@ -1,5 +1,6 @@
 using System;
 using Spellships.Configs;
+using Spellships.Match;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -89,7 +90,7 @@ namespace Spellships.Combat
         {
             return NearestTargetFinder.FindNearest(
                 transform.position,
-                CombatantRegistry.Combatants,
+                MatchController.Combatants,
                 config.range,
                 positionOf,
                 isHostile);

@@ -6,7 +6,8 @@ Spellships is an early-stage **Unity 6 (6000.4.10f1)** game using the **Universa
 
 | Path | Assembly | Purpose |
 | --- | --- | --- |
-| `Assets/Scripts/` | `Spellships` | Runtime gameplay code. New gameplay scripts go here. |
+| `Assets/Scripts/` | `Spellships` | Runtime gameplay code (excludes the `Core/` and `Editor/` subfolders). New gameplay scripts go here. |
+| `Assets/Scripts/Core/` | `Spellships.Core` | Pure, Netcode-free logic (math, timers, finders, projection, `Team`, `MatchPhase`/`MatchRules`); no scene/network deps, so it stays unit-testable in isolation. |
 | `Assets/Scripts/Editor/` | `Spellships.Editor` | Editor-only tooling (e.g. `BuildScript.cs`). |
 | `Assets/Tests/EditMode/` | `Spellships.EditMode.Tests` | Fast pure-C# tests (`[Test]`). |
 | `Assets/Tests/PlayMode/` | `Spellships.PlayMode.Tests` | In-runtime tests (`[UnityTest]`). |
@@ -29,7 +30,7 @@ Put new gameplay code under `Assets/Scripts/` so it joins the `Spellships` assem
 These are silent traps the compiler and tests won't catch — watch for them when writing code and reviewing PRs:
 
 - **Unity's fake-null doesn't apply through generics.** `UnityEngine.Object` overloads `==`/`!= null` to report destroyed objects as null, but a `== null` check on a `T : class` type parameter (or any non-`Object` static type) compiles to a plain reference comparison and *misses* destroyed objects. Don't rely on `== null` to filter destroyed objects in generic code; check `Object`-typed references directly, or guard before storing them.
-- **`static` mutable state survives "Enter Play Mode" when domain reload is disabled.** Any static collection, cache, event, or singleton carries stale data (including destroyed-object references) into the next Play session. Give it a `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]` reset that clears it. See `CombatantRegistry` for the pattern.
+- **`static` mutable state survives "Enter Play Mode" when domain reload is disabled.** Any static collection, cache, event, or singleton carries stale data (including destroyed-object references) into the next Play session. Give it a `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]` reset that clears it. See `ChannelFieldAuthority` for the pattern.
 - **No per-frame allocations in `Update`/`FixedUpdate` (or other hot paths).** Avoid capturing lambdas (a lambda that closes over a field/`this` allocates a closure every call — cache it as a field once), `GetComponent`/`Find*` calls, and LINQ. Cache component references in `Awake`.
 - **NGO client IDs are monotonic and never reused** across disconnect/reconnect — don't treat `clientId` as a dense 0..N index (e.g. for spawn-slot math). If you need a compact per-player slot, have the server assign and replicate it. See `SpawnSlotAllocator` + `ShipSpawnPlacer` for the pattern.
 - **Don't shadow an authoritative collection with a hand-maintained counter/flag.** A parallel tally (e.g. an `aliveCount` bumped on spawn and decremented in a death callback) only stays correct if *every* add/remove path updates it — despawn-without-death, scene teardown, and error paths silently desync it, and the bug surfaces far from its cause. Derive the value from the one source of truth instead (e.g. count `TargetRegistry` by team). See `OutpostSpawner.CountAlive`.

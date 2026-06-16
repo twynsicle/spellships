@@ -153,9 +153,9 @@ Built on **Netcode for GameObjects** from day one, but with no lobby:
 | `CameraRig/LocalCameraRig` | Owner-side hook that hands the local ship to the scene's `ShipAimCamera`. |
 | `Combat/Team` | Friendly/Enemy enum used by targeting and unit colors. |
 | `Combat/Combatant` | Single team identity + `CombatantKind` (ship/unit/structure[outpost]/turret) for anything damageable; registers with `CombatantRegistry`. |
-| `Combat/CombatantRegistry` | List of live combatants on every peer — server scans it for targeting, clients for the minimap. |
+| `Combat/CombatantRegistry` | List of live combatants on every peer (server scans it for targeting, clients for the minimap); an instance **owned by `MatchController`** (reached via `MatchController.Combatants`), so its lifetime is the match's rather than static. |
 | `Combat/DamageResolver` | Shared server hit/AoE resolution: damages any opposing-team `Combatant`. |
-| `Combat/Health` | Networked health; server-only damage (+ shield multiplier) + despawn. |
+| `Combat/Health` | Networked health; server-only damage (+ shield multiplier). Raises `OnDied`, then despawns unless `despawnOnDeath` is off — bases keep it off so the match can `ResetToFull` them on rematch. |
 | `Combat/HealthMath` | Pure clamp/death helper (unit tested). |
 | `Combat/ShieldMath` | Pure damage-mitigation helper (unit tested). |
 | `Combat/AbilityTimers` | Pure Ready/Active/Cooling slot timer; blittable for replication (unit tested). |
@@ -181,12 +181,16 @@ Built on **Netcode for GameObjects** from day one, but with no lobby:
 | `World/ChannelField` / `ChannelFieldMath` | Channel signed-distance field + pure relief/geometry math, incl. `HillElevation` (additive inland Perlin hills) (unit tested). |
 | `World/ChannelFieldAuthority` | Scene holder that builds the `ChannelField` and exposes it to ships. |
 | `World/TurretPlacer` | Server-spawns turrets from `MapLayout` on server start. |
+| `Match/MatchController` | Server-authoritative match lifecycle and the session-scoped owner of `CombatantRegistry`. Scene NetworkObject with a static `Instance` (like `ChannelFieldAuthority`); replicates `MatchPhase` + the winning `Team`. Ends the match when a base (outpost) falls via `Health.OnDied`, then after `MatchConfig.restartDelay` auto-restarts: revives the bases, clears the creeps. Gates `OutpostSpawner` to `InProgress`. |
+| `Match/MatchPhase` | WaitingForPlayers → InProgress → Ended enum, replicated to every peer for the HUD (Core). |
+| `Match/MatchRules` | Pure win resolution — the team whose base still stands (unit tested, Core). |
 | `Editor/World/TerrainBaker` | Edit-time bake: relief mesh (gentle banks + rolling hills) with a vertex-colour shore + water plane; saves the scene (menu item). |
 | `Editor/World/DecorationScatter` | Edit-time, seeded scatter of Quaternius decoration props (shore palms/clutter + inland trees/rocks) under `WorldDecor`; seated on the relief, clear of water/bases/turrets (menu item). |
 | `Editor/World/MinimapBaker` | Edit-time bake of the top-down **terrain image** for the minimap backdrop (`Spellships/Bake Minimap`): frames to the HUD's map extent and auto-assigns the PNG to `HudController`. Re-run after re-baking terrain. |
 | `Shaders/TerrainShore` | URP lit shader drawing the terrain's baked sand→grass vertex-colour gradient. |
 | `Shaders/Water` | Custom URP transparent **cel-shaded** low-poly water: depth-faded colour quantised into flat bands, the moving wave normal (shared with `WaterWaves`) stepped into facets, crisp white wave-crest + shoreline foam, fresnel + a hard sun glint. Depth-driven opacity — translucent at the shallow shore (gradual sand blend), opaque in the channel (so the hull shadow doesn't show twice). Degrades to a flat cel surface where the depth texture is off (mobile). |
 | `Editor/World/WorldSetup` | One-shot menu setup of the world's configs/prefabs/scene wiring. |
+| `Editor/World/MatchSetup` | Menu `Spellships/Setup/Build Match`: creates the `MatchConfig`, the scene `Match` NetworkObject (`MatchController`), and clears the Outpost prefab's `despawnOnDeath`. Run after Build World. |
 | `Editor/ArtSetup` | Menu `Spellships/Setup/Apply Quaternius Art`: swaps the placeholder primitives on the combatant prefabs for the Quaternius models (each a uniformly scaled `Visual` child; folds the old root scale onto the collider; binds the pirate atlas). Re-runnable; the per-model scale/yaw/offset table is the place to tune placement. |
 | `Editor/VfxSetup` | Menu `Spellships/Setup/Build Impact VFX`: builds the soft particle sprite, the water-spurt/wood-hit particle materials, and their ParticleSystem prefabs from code. Re-runnable and **GUID-stable** (modifies assets in place, never delete+recreate) so dependents like the wakes don't break to magenta. |
 | `Core/RequireReference` | Helper: fail loud + disable a component when a required serialized reference is unassigned. |
@@ -204,6 +208,7 @@ All tuning lives in ScriptableObjects, editable in the Inspector:
   (safety cap), and fallback ring radii (used only in scenes with no MapLayout).
 - `UnitConfig` — creep move speed (when it halts to fight is now driven by its weapon's range).
 - `PushbackConfig` — soft push-back start distance, force gain, and max force.
+- `MatchConfig` — match restart delay (seconds the Victory/Defeat banner shows before the next match auto-starts).
 - `MapLayout` — the world's lanes (centerlines + width), relief params (water level,
   channel depth, land height, bank width, rolling-hill height/frequency/inland ramp/offset),
   shore colours, base positions, turret sites, and decoration scatter params (spacing, shore
@@ -220,11 +225,13 @@ All tuning lives in ScriptableObjects, editable in the Inspector:
 prefabs. **Every combatant carries a `Combatant` + `Health`**: the Ship (kind `Ship`,
 + `AbilityController` + `ChannelPushback`), the Enemy (kind `Unit`, + `WeaponController`
 + `RouteFollower`), the Turret (kind `Turret`, + `WeaponController`), and the Outpost
-(kind `Structure`). The two outposts are placed in the scene (`Outpost_Friendly` bottom,
+(kind `Structure`, with `Health.despawnOnDeath` off so a destroyed base survives for the
+rematch). The two outposts are placed in the scene (`Outpost_Friendly` bottom,
 `Outpost_Enemy` top), repositioned to the lane mouths and given the `MapLayout` so they
 spawn onto lanes; a `WorldRoot` object carries `ChannelFieldAuthority` + `TurretPlacer` +
 `ImpactVfxPool` (the local impact-VFX pools, fed the `WaterSplash` and `WoodHit` ParticleSystem
-prefabs). The ship's `Visual` child carries `BobOnWater`; a `Wake` child carries `ShipWake` + a
+prefabs), and a scene `Match` NetworkObject carries `MatchController` (the match lifecycle +
+combatant registry). The ship's `Visual` child carries `BobOnWater`; a `Wake` child carries `ShipWake` + a
 foam particle system (the Enemy creep prefab carries a smaller `Wake` too).
 The HUD lives on a `UIDocument` GameObject (with `HudController` + a `PanelSettings`)
 sourcing `Assets/UI/Hud.uxml`. The scene is `Assets/Scenes/SampleScene.unity`.
