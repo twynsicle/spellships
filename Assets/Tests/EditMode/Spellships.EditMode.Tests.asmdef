@@ -3,6 +3,7 @@
     "rootNamespace": "Spellships.Tests.EditMode",
     "references": [
         "Spellships",
+        "Spellships.Core",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],
