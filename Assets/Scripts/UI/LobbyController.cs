@@ -82,6 +82,12 @@ namespace Spellships.UI
             }
 
             session = SessionManager.Instance;
+            if (session == null)
+            {
+                Debug.LogError("LobbyController: SessionManager.Instance is null; disabling.", this);
+                enabled = false;
+                return;
+            }
 
             BuildSwatches();
             nameField.RegisterCallback<FocusOutEvent>(_ => SubmitName(nameField.value));

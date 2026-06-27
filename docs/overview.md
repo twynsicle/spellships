@@ -246,7 +246,8 @@ All tuning lives in ScriptableObjects, editable in the Inspector:
   (safety cap), and fallback ring radii (used only in scenes with no MapLayout).
 - `UnitConfig` — creep move speed (when it halts to fight is now driven by its weapon's range).
 - `PushbackConfig` — soft push-back start distance, force gain, and max force.
-- `MatchConfig` — match restart delay (seconds the Victory/Defeat banner shows before the next match auto-starts).
+- `MatchConfig` — `restartDelay` (seconds the Victory/Defeat end banner shows before the server
+  hands off to Results) and `respawnDelay` (seconds before a dead ship's seat respawns).
 - `SessionConfig` — the session loop's scene names, the default player name, and
   players-per-team (3; empty seats fill with AI).
 - `MapLayout` — the world's lanes (centerlines + width), relief params (water level,
@@ -294,7 +295,8 @@ keeps its gameplay size).
 EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
 `ShipInput`, `HealthMath`, `ShieldMath`, `AbilityTimers`, `ArcMath`, `AimResolver`,
 `MinimapProjection`, `ChannelFieldMath`, `RouteFollowMath`, `PushbackMath`, `KeelMath`,
-`WaterWaves`, `MatchRules`, `TeamColors`, `ColorAssignment`, `RosterMath`). Run with
+`WaterWaves`, `MatchRules`, `TeamColors`, `ColorAssignment`, `RosterMath`,
+`CombatantId`, `PlayerName`, `ScoreTally`, `SeatPlanner`). Run with
 `/unity-test` (Editor closed) or the in-Editor test runner.
 
 ## Not done yet (needs a human / future work)

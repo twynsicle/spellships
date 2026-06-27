@@ -43,6 +43,6 @@ namespace Spellships.Networking
 
         public override bool Equals(object obj) => obj is PlayerSlot other && Equals(other);
 
-        public override int GetHashCode() => ClientId.GetHashCode();
+        public override int GetHashCode() => HashCode.Combine(ClientId, DisplayName, Team, ColorIndex, IsReady, IsAI);
     }
 }

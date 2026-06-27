@@ -36,5 +36,30 @@ namespace Spellships.Tests.EditMode
                 TeamColors.ColorFor(Team.Enemy, TeamColors.PaletteSize - 1),
                 TeamColors.ColorFor(Team.Enemy, 99));
         }
+
+        [Test]
+        public void NameFor_FriendlyIndices_AreTheBluePalette()
+        {
+            Assert.AreEqual("Turquoise", TeamColors.NameFor(Team.Friendly, 0));
+            Assert.AreEqual("Blue", TeamColors.NameFor(Team.Friendly, 1));
+            Assert.AreEqual("Navy", TeamColors.NameFor(Team.Friendly, 2));
+        }
+
+        [Test]
+        public void NameFor_EnemyIndices_AreTheRedPalette()
+        {
+            Assert.AreEqual("Yellow", TeamColors.NameFor(Team.Enemy, 0));
+            Assert.AreEqual("Orange", TeamColors.NameFor(Team.Enemy, 1));
+            Assert.AreEqual("Red", TeamColors.NameFor(Team.Enemy, 2));
+        }
+
+        [Test]
+        public void NameFor_OutOfRangeIndex_ClampsIntoPalette()
+        {
+            Assert.AreEqual(TeamColors.NameFor(Team.Enemy, 0), TeamColors.NameFor(Team.Enemy, -5));
+            Assert.AreEqual(
+                TeamColors.NameFor(Team.Enemy, TeamColors.PaletteSize - 1),
+                TeamColors.NameFor(Team.Enemy, 99));
+        }
     }
 }

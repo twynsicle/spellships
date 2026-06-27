@@ -23,7 +23,7 @@ namespace Spellships.Session
             }
 
             string trimmed = raw.Trim();
-            return trimmed.Length > MaxLength ? trimmed.Substring(0, MaxLength) : trimmed;
+            return trimmed.Length > MaxLength ? trimmed[..MaxLength] : trimmed;
         }
     }
 }

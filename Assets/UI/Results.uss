@@ -59,6 +59,7 @@
 
 .team-table__rows {
     flex-grow: 1;
+    align-items: stretch;
 }
 
 /* A scoreboard row — a flex line of columns sized so every row lines up under the header. */
@@ -84,11 +85,10 @@
     color: rgb(150, 160, 170);
 }
 
-/* The local player's own row, so they can find themselves at a glance. */
+/* The local player's own row, so they can find themselves at a glance. Background-only so the
+   highlight never shifts the row's columns out of line with the others. */
 .score-row--you {
-    background-color: rgba(255, 255, 255, 0.12);
-    border-left-width: 3px;
-    border-left-color: rgb(245, 210, 90);
+    background-color: rgba(245, 210, 90, 0.16);
 }
 
 /* The aggregate creeps / towers rows read as muted, non-player lines. */
@@ -118,26 +118,33 @@
     color: rgb(225, 230, 235);
 }
 
+/* Fixed columns never shrink, so their widths stay identical row-to-row and the numbers line up
+   under the header; only the name column flexes to absorb the difference. */
 .col--swatch {
     width: 18px;
     height: 18px;
     margin-right: 12px;
+    flex-shrink: 0;
     border-radius: 4px;
     border-width: 1px;
     border-color: rgba(255, 255, 255, 0.3);
 }
 
-/* Leading spacer that lines header / total rows up with the swatch column (18px + 12px margin). */
+/* Leading spacer that lines header / total / aggregate rows up with the swatch column (18 + 12). */
 .col--spacer {
     width: 30px;
+    flex-shrink: 0;
 }
 
 .col--name {
     flex-grow: 1;
+    flex-shrink: 1;
+    overflow: hidden;
 }
 
 .col--stat {
     width: 90px;
+    flex-shrink: 0;
     -unity-text-align: middle-center;
 }
 

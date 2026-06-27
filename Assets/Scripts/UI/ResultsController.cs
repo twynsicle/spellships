@@ -75,6 +75,13 @@ namespace Spellships.UI
             }
 
             session = SessionManager.Instance;
+            if (session == null)
+            {
+                Debug.LogError("ResultsController: SessionManager.Instance is null; disabling.", this);
+                enabled = false;
+                return;
+            }
+
             replayButton.clicked += OnReplayClicked;
             session.Scores.OnListChanged += HandleScoresChanged;
             session.Roster.OnListChanged += HandleRosterChanged;
@@ -165,7 +172,7 @@ namespace Spellships.UI
 
             if (hasCreeps)
             {
-                container.Add(AutoRow("Creeps", team, creeps));
+                container.Add(AutoRow("Creeps", creeps));
                 tp += creeps.Players;
                 tc += creeps.Creeps;
                 tt += creeps.Towers;
@@ -173,7 +180,7 @@ namespace Spellships.UI
 
             if (hasTowers)
             {
-                container.Add(AutoRow("Towers", team, towers));
+                container.Add(AutoRow("Towers", towers));
                 tp += towers.Players;
                 tc += towers.Creeps;
                 tt += towers.Towers;
@@ -224,17 +231,17 @@ namespace Spellships.UI
             return row;
         }
 
-        // A team's aggregate creeps / towers line — kills only, so deaths read as a dash.
-        private VisualElement AutoRow(string label, Team team, ScoreEntry score)
+        // A team's aggregate creeps / towers line — kills only, so deaths read as a dash. No colour
+        // swatch: that's reserved for ship rows, where it identifies a specific ship.
+        private VisualElement AutoRow(string label, ScoreEntry score)
         {
             VisualElement row = NewRow();
             row.AddToClassList("score-row--auto");
 
-            VisualElement swatch = new VisualElement();
-            swatch.AddToClassList("col");
-            swatch.AddToClassList("col--swatch");
-            swatch.style.backgroundColor = TeamColors.ColorFor(team, 1);
-            row.Add(swatch);
+            VisualElement spacer = new VisualElement();
+            spacer.AddToClassList("col");
+            spacer.AddToClassList("col--spacer");
+            row.Add(spacer);
 
             row.Add(NameCol(label));
             AddStats(row, score.Players, score.Creeps, score.Towers, "-");

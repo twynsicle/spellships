@@ -1,3 +1,4 @@
+using System;
 using Spellships.Combat;
 
 namespace Spellships.Session
@@ -12,7 +13,7 @@ namespace Spellships.Session
         public static int AiNeededForTeam(int realOnTeam, int perTeam)
         {
             int needed = perTeam - realOnTeam;
-            return needed > 0 ? needed : 0;
+            return Math.Max(needed, 0);
         }
 
         /// <summary>
