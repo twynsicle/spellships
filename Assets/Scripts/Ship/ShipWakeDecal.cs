@@ -1,0 +1,102 @@
+using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
+
+namespace Spellships.Ship
+{
+    /// <summary>
+    /// Ship wake as an HDRP Water Decal: a foam + deformation patch projected straight down onto the
+    /// water surface just behind the hull, its strength scaled by how fast the ship is actually
+    /// moving (a parked ship leaves none). Reads its own world-position delta — like the old
+    /// particle <c>ShipWake</c> it replaces — so it behaves identically on the owner and on remote
+    /// peers that only see the replicated transform: no networking, no physics.
+    ///
+    /// The decal lives on its own world-space object (not parented), so the ship's transform scale
+    /// never distorts the wake footprint and it always projects flat onto the sea.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class ShipWakeDecal : MonoBehaviour
+    {
+        [Tooltip("A material built from HDRP's Water Decal (WaterDecalSubTarget) shader graph.")]
+        [SerializeField] private Material wakeMaterial;
+
+        [Tooltip("Speed (units/s) at which the wake reaches full strength.")]
+        [SerializeField] private float speedForMax = 6f;
+
+        [Tooltip("Below this speed the wake fades out entirely.")]
+        [SerializeField] private float minSpeed = 0.4f;
+
+        [Tooltip("Footprint of the wake decal on the water (X across, Y along the hull).")]
+        [SerializeField] private Vector2 regionSize = new Vector2(4f, 12f);
+
+        [Tooltip("How far behind the hull centre the wake patch sits.")]
+        [SerializeField] private float sternOffset = 3f;
+
+        [Tooltip("Peak surface deformation the wake carves at full speed.")]
+        [SerializeField] private float maxAmplitude = 0.25f;
+
+        [Tooltip("Peak foam strength at full speed.")]
+        [SerializeField] private float maxFoam = 1f;
+
+        private WaterDecal decal;
+        private Transform decalTransform;
+        private Vector3 lastPos;
+
+        private void Awake()
+        {
+            if (wakeMaterial == null)
+            {
+                // A wake with no decal material would silently do nothing every frame; fail loud once.
+                Debug.LogError($"{nameof(ShipWakeDecal)} has no wake material assigned; disabling.", this);
+                enabled = false;
+                return;
+            }
+
+            var go = new GameObject("WakeDecal");
+            decalTransform = go.transform;
+            decal = go.AddComponent<WaterDecal>();
+            decal.material = wakeMaterial;
+            decal.regionSize = regionSize;
+            lastPos = transform.position;
+            go.SetActive(false);
+        }
+
+        private void OnDestroy()
+        {
+            // The decal isn't parented to the ship, so it must be torn down explicitly.
+            if (decalTransform != null)
+            {
+                Destroy(decalTransform.gameObject);
+            }
+        }
+
+        private void Update()
+        {
+            float dt = Time.deltaTime;
+            if (dt <= 0f)
+            {
+                return;
+            }
+
+            Vector3 pos = transform.position;
+            float speed = (pos - lastPos).magnitude / dt;
+            lastPos = pos;
+
+            float strength = Mathf.Clamp01((speed - minSpeed) / Mathf.Max(0.01f, speedForMax - minSpeed));
+            bool active = strength > 0.01f;
+            decal.gameObject.SetActive(active);
+            if (!active)
+            {
+                return;
+            }
+
+            // Sit the patch behind the hull, aligned to its heading; the decal projects down onto
+            // whatever the water surface is doing there, so no height handling is needed.
+            decalTransform.SetPositionAndRotation(
+                pos - transform.forward * sternOffset,
+                Quaternion.Euler(0f, transform.eulerAngles.y, 0f));
+            decal.amplitude = maxAmplitude * strength;
+            decal.surfaceFoamDimmer = maxFoam * strength;
+            decal.deepFoamDimmer = maxFoam * strength;
+        }
+    }
+}

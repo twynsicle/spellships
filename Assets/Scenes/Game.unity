@@ -16226,9 +16226,9 @@ MonoBehaviour:
   ripplesCurrentRegionExtent: {x: 100, y: 100}
   ripplesCurrentRegionOffset: {x: 0, y: 0}
   ripplesCurrentMapInfluence: 1
-  deformation: 0
+  deformation: 1
   deformationRes: 512
-  foam: 0
+  foam: 1
   foamResolution: 512
   foamPersistenceMultiplier: 0.5
   foamCurrentInfluence: 0.6
