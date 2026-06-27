@@ -22,6 +22,7 @@ GameObject:
   - component: {fileID: 930575948813158884}
   - component: {fileID: 440526614136761005}
   - component: {fileID: 3033016565618341627}
+  - component: {fileID: 4065493754739238986}
   m_Layer: 0
   m_Name: Ship
   m_TagString: Untagged
@@ -296,6 +297,25 @@ MonoBehaviour:
   enemyTint: {r: 0.86, g: 0.27, b: 0.24, a: 1}
   accentMaterials:
   - Atlas_Pirate
+--- !u!114 &4065493754739238986
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8748343693216212388}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2f226094527a3284abaa1927ffee3a0a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spellships::Spellships.Ship.ShipWakeDecal
+  wakeMaterial: {fileID: 2100000, guid: 2288f389ebaf2f646ada5f51e12fccfd, type: 2}
+  speedForMax: 6
+  minSpeed: 0.4
+  regionSize: {x: 4, y: 12}
+  sternOffset: 3
+  maxAmplitude: 0.25
+  maxFoam: 1
 --- !u!1 &8846255609986721116
 GameObject:
   m_ObjectHideFlags: 0
@@ -314,7 +334,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &2506125144405679942
 Transform:
   m_ObjectHideFlags: 0
@@ -5157,7 +5177,7 @@ MonoBehaviour:
   speedForMax: 5
   maxRate: 80
   minSpeed: 0.3
-  waterLevel: -0.05
+  surfaceOffset: 0.02
 --- !u!1001 &4536702215658352544
 PrefabInstance:
   m_ObjectHideFlags: 0
