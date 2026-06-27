@@ -27,6 +27,12 @@ namespace Spellships.Editor
         private const string ShoreMaterialPath = "Assets/Materials/TerrainShore.mat";
         private const string ShoreTexturePath = "Assets/Generated/TerrainShoreAlbedo.png";
 
+        // Baked shore-foam band (see BakeShoreTexture): metres of fade above/below the waterline.
+        private const float FoamRise = 0.55f;
+        private const float FoamSink = 0.45f;
+        private const float FoamStrength = 0.8f;
+        private static readonly Color FoamColor = new Color(0.95f, 0.97f, 1f);
+
         [MenuItem("Spellships/Bake Terrain From MapLayout")]
         public static void Bake()
         {
@@ -204,7 +210,20 @@ namespace Spellships.Editor
                     float y = field.HeightAt(new Vector2(x, z));
                     float t = Mathf.Clamp01((y - bandLo) / (bandHi - bandLo));
                     float grassWeight = t * t * (3f - 2f * t);
-                    px[j * texW + i] = Color.Lerp(map.sandColor, map.grassColor, grassWeight);
+                    Color ground = Color.Lerp(map.sandColor, map.grassColor, grassWeight);
+
+                    // A foam line baked into the shore: HDRP's simulation foam is wave-driven, so a
+                    // calm river produces none at the bank. A static band hugging the waterline reads
+                    // as lapping shore foam from the play camera. The band (~0.5 m above to ~0.4 m
+                    // below the waterline) is wider than the gentle swell, so the moving waterline
+                    // stays inside it. Foam slightly underwater shows through the shallow bank water.
+                    float toWater = y - map.waterY;
+                    float foam = toWater >= 0f
+                        ? 1f - Mathf.Clamp01(toWater / FoamRise)
+                        : 1f - Mathf.Clamp01(-toWater / FoamSink);
+                    foam = Mathf.Clamp01(foam);
+                    foam = foam * foam * (3f - 2f * foam) * FoamStrength;
+                    px[j * texW + i] = Color.Lerp(ground, FoamColor, foam);
                 }
             }
             tex.SetPixels(px);
@@ -268,6 +287,12 @@ namespace Spellships.Editor
             surface.largeWindSpeed = 16f;
             surface.largeChaos = 0.5f;
             surface.largeBand0Multiplier = 0.7f;
+
+            // Dense, deep read: a short absorption distance hides the sea floor (and its shadows)
+            // so the channel doesn't look shallow, and caustics off removes the floor light patterns
+            // that reinforce shallowness.
+            surface.absorptionDistance = 1.0f;
+            surface.caustics = false;
         }
 
         private static GameObject FindOrCreate(string name)

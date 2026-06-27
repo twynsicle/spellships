@@ -249,7 +249,7 @@ Built on **Netcode for GameObjects** from day one:
 | `Core/Session/ScoreTally` | Pure scoring rules: which column a kill counts toward, the scoreboard-row actor (player / AI ship / creeps / towers), a per-row tally, and the results ranking (`CompareShipRank`: ships, then towers, then creeps) (unit tested, Core). |
 | `Core/Combat/CombatantKind` | Ship/Unit/Structure/Turret enum (drives targeting, the unit cap, minimap, scoring) (Core). |
 | `Core/Combat/CombatantId` | Blittable kill-attribution id — a real player (by client id), a team's creeps or towers (by team), or None; threaded through the damage chain (Core). |
-| `Editor/World/TerrainBaker` | Edit-time bake: relief mesh (gentle banks + rolling hills) with planar UVs, a baked sand→grass **shore-albedo texture** on HDRP/Lit, and the `WorldWater` **HDRP `WaterSurface`** (foam/deformation/script-interactions on); saves the scene (menu item). |
+| `Editor/World/TerrainBaker` | Edit-time bake: relief mesh (gentle banks + rolling hills) with planar UVs, a baked sand→grass **shore-albedo texture** with a **foam line** at the waterline on HDRP/Lit, and the `WorldWater` **HDRP `WaterSurface`** (gentle swell, dense/deep look via short absorption + caustics off, foam/deformation/script-interactions on); saves the scene (menu item). |
 | `Editor/World/DecorationScatter` | Edit-time, seeded scatter of Quaternius decoration props (shore palms/clutter + inland trees/rocks) under `WorldDecor`; seated on the relief, clear of water/bases/turrets (menu item). |
 | `Editor/World/MinimapBaker` | Edit-time bake of the top-down **terrain image** for the minimap backdrop (`Spellships/Bake Minimap`): frames to the HUD's map extent and auto-assigns the PNG to `HudController`. Re-run after re-baking terrain. |
 | `Editor/World/WorldSetup` | One-shot menu setup of the world's configs/prefabs/scene wiring. |
@@ -340,13 +340,15 @@ EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
   first-pass — rebuild via `Spellships/Setup/Build Impact VFX` and tune the prefabs. No SFX yet.
 - **Water** is now HDRP's built-in **Water System** (`WorldWater` `WaterSurface`), not a custom
   shader. Appearance (colour/scattering/foam), the gentle-river swell/bob, and the foam-only wake
-  are tuned-to-taste first-pass values — iterate in the `Sandbox` scene. Outstanding water work:
-  **shoreline foam** where water meets land (HDRP's water only does wind-driven whitecaps — needs a
-  foam mask from the terrain SDF or a coastline foam-generator decal); the wake is **foam-only**
-  (deformation carving flickered at every amplitude, so it's off — revisit if the flicker can be
-  solved); **both ships now spawn a water decal** so watch the HDRP water-decal atlas budget with
-  many creeps; and the channels render as a **flat ocean** rather than **flowing rivers** (a
-  current/flow map from the lane polylines is a later upgrade).
+  are tuned-to-taste first-pass values — iterate in the `Sandbox` scene. **Shoreline foam** is a
+  static white band baked into the shore albedo at the waterline (`TerrainBaker`, `Foam*` consts):
+  HDRP's *simulation* foam is wave-driven, so a calm river produces none and `simulationFoamMask`
+  can only restrict it, not create it — a baked line is the reliable stylized fix (a dynamic on-water
+  version would need a custom water-decal shader graph + depth mask). Outstanding water work: the
+  wake is **foam-only** (deformation carving flickered at every amplitude, so it's off — revisit if
+  the flicker can be solved); **both ships now spawn a water decal** so watch the HDRP water-decal
+  atlas budget with many creeps; and the channels render as a **flat ocean** rather than **flowing
+  rivers** (a current/flow map from the lane polylines is a later upgrade).
 - **URP→HDRP migration is complete**: the URP package is removed and post-processing
   (tonemapping/bloom/vignette) runs as HDRP volume overrides. Remaining HDRP polish: Lobby/Results
   scene lighting (their placeholder suns are intensity-1 and no longer cast shadows).

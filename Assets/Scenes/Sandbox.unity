@@ -16346,7 +16346,7 @@ MonoBehaviour:
   simulationFoamAmount: 0.3
   supportSimulationFoamMask: 0
   simulationFoamMask: {fileID: 0}
-  simulationFoamMaskExtent: {x: 100, y: 100}
+  simulationFoamMaskExtent: {x: 300, y: 360}
   simulationFoamMaskOffset: {x: 0, y: 0}
   simulationFoamWindCurve:
     serializedVersion: 2
