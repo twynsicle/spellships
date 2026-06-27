@@ -312,7 +312,7 @@ MonoBehaviour:
   wakeMaterial: {fileID: 2100000, guid: 2288f389ebaf2f646ada5f51e12fccfd, type: 2}
   speedForMax: 6
   minSpeed: 0.4
-  regionSize: {x: 4, y: 12}
+  regionSize: {x: 6, y: 20}
   sternOffset: 3
   maxAmplitude: 0.25
   maxFoam: 1

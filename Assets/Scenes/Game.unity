@@ -16300,9 +16300,9 @@ MonoBehaviour:
     m_RotationOrder: 4
   repetitionSize: 500
   largeOrientationValue: 0
-  largeWindSpeed: 10
+  largeWindSpeed: 16
   largeChaos: 0.5
-  largeBand0Multiplier: 0.5
+  largeBand0Multiplier: 0.7
   largeBand0FadeMode: 1
   largeBand0FadeStart: 1500
   largeBand0FadeDistance: 3000

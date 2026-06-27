@@ -95,9 +95,11 @@ sync with the code (see the sync rule in `CLAUDE.md`).
 - **Rendering is HDRP** (High Definition RP); the project moved off URP for the water.
   `WorldWater` is an **HDRP Water System** `WaterSurface` (an infinite ocean at
   `MapLayout.waterY`, so it fills every channel; banks rise above the waterline). Its swell is
-  slowed (`timeMultiplier`) for gentle bobbing, **Script Interactions** are on so gameplay can
-  read wave height, and **foam + deformation** are on so ship-wake decals show. A `Sky and Fog
-  Volume` (physically based sky + automatic exposure) and a directional **sun** light the scene.
+  slowed (`timeMultiplier`) and dialed down to a gentle wide-river amplitude (`largeWindSpeed` 16,
+  `largeChaos` 0.5, `largeBand0Multiplier` 0.7 → ~±0.25 m, set in `TerrainBaker`) so heavy hulls
+  ride it rather than getting tossed; **Script Interactions** are on so gameplay can read wave
+  height, and **foam + deformation** are on so ship-wake decals show. A `Sky and Fog Volume`
+  (physically based sky + fixed exposure) and a directional **sun** light the scene.
 - **Water height for gameplay goes through `WaterProbe`** (`World/WaterProbe`), a thin wrapper
   over HDRP's synchronous CPU query (`WaterSurface.ProjectPointOnWaterSurface`) with a flat
   fallback. Ship bob, wake foam, and water-splash VFX all sample it — there's no separate
@@ -170,6 +172,11 @@ Built on **Netcode for GameObjects** from day one:
 - `Attack` is bound in the input asset but intentionally **unused** — auto-attack
   firing is automatic. **Special abilities** are on keys **1-4**; aim the arcing
   artillery with the center crosshair (it lands where you're looking).
+- **Look-dev**: open **`Assets/Scenes/Sandbox.unity`** and press **Play** to iterate on
+  water, bob, and wakes without the netcode flow. It's a copy of `Game` with the match/netcode
+  objects stripped, a static overlook camera, and two `SandboxMover`-driven ships (the player Ship
+  with its decal wake and a creep with its particle wake) looping inside the river channel. Not in
+  the build settings — Editor-only.
 
 ## Scripts (`Assets/Scripts/`)
 
@@ -185,10 +192,11 @@ Built on **Netcode for GameObjects** from day one:
 | `Ship/ChannelPushback` | Owner-only soft force keeping the ship in the water channels. |
 | `Ship/PushbackMath` | Pure push-back force curve (unit tested). |
 | `Ship/KeelMath` | Pure keel/lateral-grip velocity model — frame-rate-independently bleeds sideways skid so the hull tracks its heading (unit tested). |
-| `Ship/BobOnWater` | Visual-only buoyancy on the ship's `Visual` child: heave + pitch/roll sampled from the HDRP water surface via `WaterProbe` at the ship's position so the bob rides the swell the player sees; never touches physics or replication. |
-| `Ship/ShipWake` | Drives a foam-wake particle trail from the hull's actual world-space speed (reads its own transform delta, so it works on owner and remote peers); pins the foam to the real wave height (`WaterProbe`) so it rides the swell; on the player ship and the creeps; no networking or physics. |
-| `Ship/ShipWakeDecal` | Wake as an HDRP **Water Decal** (foam + deformation projected onto the surface behind the hull), strength scaled by speed; same transform-delta read as `ShipWake`, no networking. Dormant until a `WaterWakeDecal` material is assigned; intended to replace the particle `ShipWake` once wired + tuned. |
+| `Ship/BobOnWater` | Visual-only buoyancy on the ship's `Visual` child (on both the Ship and Enemy prefabs): heave + pitch/roll sampled from the HDRP water surface via `WaterProbe` at the ship's position so the bob rides the swell the player sees; never touches physics or replication. Tuned for heavy hulls on a gentle river (heave 0.5, tilt 0.3). |
+| `Ship/ShipWake` | Drives a foam-wake particle trail from the hull's actual world-space speed (reads its own transform delta, so it works on owner and remote peers); pins the foam to the real wave height (`WaterProbe`) so it rides the swell; no networking or physics. Used by the **creeps** (Enemy prefab); the player Ship's particle `Wake` child is disabled in favour of `ShipWakeDecal`. |
+| `Ship/ShipWakeDecal` | Player-ship wake as a **foam-only** HDRP **Water Decal** projected onto the surface behind the hull, strength scaled by speed; same transform-delta read as `ShipWake`, no networking. Wired on the Ship prefab with `WaterWakeDecal` (deformation disabled in the material — the depression rendered as a black trench; foam-only reads as churned water). Footprint 6×20. |
 | `World/WaterProbe` | Single access point for water height/normal: wraps HDRP's synchronous CPU query `WaterSurface.ProjectPointOnWaterSurface` (`SampleHeight`/`SampleDisplacement`/finite-difference `SampleNormal`) with a flat fallback; domain-reload-safe statics. Read by `BobOnWater`, `ShipWake`, and `ImpactVfxPool` (fallback path unit tested). |
+| `World/SandboxMover` | Look-dev only: drives a transform around a flat circular loop at constant speed so wake/bob/water feel can be evaluated in the `Sandbox` scene without the netcode match flow. Never spawned in the shipping game. |
 | `Ship/AbilityController` | Server-auth special abilities (keys 1-4) + slot-0 mirror; replicated per-slot timers; data-driven executors. |
 | `Ship/PlayerSpawnPoint` | Per-team scene marker for where a team's ships start; looked up by team (`ForTeam`), fans ships out by spawn slot. |
 | `Ship/ShipAgent` | Per-ship identity (replicated colour index + AI flag, staged before spawn); makes an AI ship inert (weapon / abilities / pushback off). |
@@ -331,17 +339,17 @@ EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
   ParticleSystem looks are first-pass — rebuild via `Spellships/Setup/Build Impact VFX` and tune
   the prefabs. No SFX yet.
 - **Water** is now HDRP's built-in **Water System** (`WorldWater` `WaterSurface`), not a custom
-  shader. Appearance (colour/scattering/foam), wave amplitude/`timeMultiplier`, and bob amplitudes
-  are first-pass to-taste values. Outstanding water work: the **ship wake decal**
-  (`ShipWakeDecal` + `WaterWakeDecal` material) is **not yet wired onto the Ship prefab or tuned**
-  (needs a Play-mode pass — wakes only read with a moving ship); the channels currently render as a
-  flat ocean rather than **flowing rivers** (a current/flow map from the lane polylines is a later
-  upgrade); and the radial-burst arc (`Ability_Pulse`) is first-pass.
-- **URP→HDRP migration is functionally complete but has loose ends**: the **URP package is still
-  installed** (removal is entangled with the leftover `SampleSceneProfile` Volume in Game and its
-  custom `OutlineVolumeComponent` — the **outline effect won't render under HDRP** without an
-  HDRP custom-pass reimplementation; decide whether to keep it before removing URP). Lobby/Results
-  scene lighting under HDRP, and the in-Editor authoring of any further water decals, are pending.
+  shader. Appearance (colour/scattering/foam) and the gentle-river swell/bob are tuned-to-taste
+  first-pass values (iterate in the `Sandbox` scene). The player **wake decal** (`ShipWakeDecal` +
+  `WaterWakeDecal`) is wired and foam-only; outstanding water work: **shoreline foam** where water
+  meets land (HDRP's water only does wind-driven whitecaps — needs a foam mask from the terrain SDF
+  or a coastline foam-generator decal); the channels render as a **flat ocean** rather than
+  **flowing rivers** (a current/flow map from the lane polylines is a later upgrade); and the creeps
+  still use the particle `ShipWake` (could unify on the decal, watching the decal-atlas budget with
+  many creeps).
+- **URP→HDRP migration is complete**: the URP package is removed and post-processing
+  (tonemapping/bloom/vignette) runs as HDRP volume overrides. Remaining HDRP polish: Lobby/Results
+  scene lighting (their placeholder suns are intensity-1 and no longer cast shadows).
 - Promote ability hotkeys from raw `Keyboard` reads to dedicated input actions.
 - **Lobby → Game → Results loop is functional end-to-end** (lobby pick + host Start →
   roster-driven spawn with inert AI fill → kills attributed to the player, creep, or tower that
