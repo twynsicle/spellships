@@ -9,10 +9,10 @@ namespace Spellships.Ship
     /// local transform, which is not network-synced, so it runs identically on every peer and
     /// can never affect steering, collision, or replication.
     ///
-    /// Heave and tilt are sampled from <see cref="WaterWaves"/> at the ship's world position —
-    /// the same swell the <c>Spellships/Water</c> shader renders — so the bob reads as the hull
-    /// riding the visible water rather than a detached wobble. Sampling by world position also
-    /// desyncs neighbouring ships for free (each sits on a different part of the wave).
+    /// Heave and tilt are sampled from the HDRP water surface (via <see cref="WaterProbe"/>) at the
+    /// ship's world position — the same swell the player sees — so the bob reads as the hull riding
+    /// the visible water rather than a detached wobble. Sampling by world position also desyncs
+    /// neighbouring ships for free (each sits on a different part of the wave).
     /// </summary>
     public sealed class BobOnWater : MonoBehaviour
     {
@@ -45,13 +45,12 @@ namespace Spellships.Ship
         private void Update()
         {
             Vector3 p = shipRoot.position;
-            float t = Time.time;
 
-            float heave = WaterWaves.SampleHeight(p.x, p.z, t) * heaveScale;
+            float heave = WaterProbe.SampleDisplacement(p) * heaveScale;
 
             // Express the world-space wave normal in the (yawed) hull's frame so the bow pitches
             // and the deck rolls correctly whatever way the ship is heading.
-            Vector3 nLocal = shipRoot.InverseTransformDirection(WaterWaves.SampleNormal(p.x, p.z, t));
+            Vector3 nLocal = shipRoot.InverseTransformDirection(WaterProbe.SampleNormal(p));
             float pitch = Mathf.Atan2(nLocal.z, nLocal.y) * Mathf.Rad2Deg * tiltScale;
             float roll = -Mathf.Atan2(nLocal.x, nLocal.y) * Mathf.Rad2Deg * tiltScale;
 

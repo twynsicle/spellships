@@ -36,6 +36,12 @@ These are silent traps the compiler and tests won't catch — watch for them whe
 - **On the host, `IsOwner` is true for server-spawned non-player objects too.** The host is the server, so anything spawned with `Spawn()` (server-owned — e.g. inert AI ships) reports `IsOwner == true` on the host. `IsOwner` alone therefore can't single out *the local player's own* ship. Gate "is this mine to drive / show / follow" on `IsOwner && !IsAi` (via the ship's `ShipAgent`), as `ShipMovementController` and `HudController.FindLocalShip` do — otherwise the camera/HUD can lock onto an AI ship.
 - **Don't shadow an authoritative collection with a hand-maintained counter/flag.** A parallel tally (e.g. an `aliveCount` bumped on spawn and decremented in a death callback) only stays correct if *every* add/remove path updates it — despawn-without-death, scene teardown, and error paths silently desync it, and the bug surfaces far from its cause. Derive the value from the one source of truth instead (e.g. count `TargetRegistry` by team). See `OutpostSpawner.CountAlive`.
 
+## Common mistakes (running log)
+
+A growing list of mistakes that have actually bitten us, so we stop repeating them. **When a mistake recurs, add it here** (terse: the trap + how to avoid it). Review this list before finishing a task.
+
+- **Writing a component/asset but never attaching it.** A `MonoBehaviour` that compiles and is referenced by `WaterProbe`/docs can still be *absent from every prefab and scene* — the code does nothing at runtime and nothing flags it (e.g. `BobOnWater` existed and was wired to the water probe, but was on neither ship prefab, so hulls never bobbed). **Closing the loop is part of the task:** after creating or editing a component that is meant to live on a prefab/scene object, verify it is actually present on the *saved asset* (re-load the prefab/scene and check the component list), not just created in memory. The same applies to serialized references — confirm the field is non-null on the saved asset, not only assigned in a transient object.
+
 ## Editing rules for agents
 
 - **Safe to edit directly**: C# scripts, UXML/USS, `.asmdef` files, and ScriptableObject `.asset` YAML.

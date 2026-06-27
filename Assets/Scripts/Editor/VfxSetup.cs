@@ -1,6 +1,7 @@
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 
 namespace Spellships.EditorTools
 {
@@ -68,26 +69,25 @@ namespace Spellships.EditorTools
         private static Material CreateParticleMaterial(string path, Texture2D tex, Color baseColor)
         {
             // Modify in place (never delete) so re-running keeps the material GUID stable — the
-            // wakes reference these materials directly and would go magenta on a GUID change.
+            // impact pool references these materials directly and would go magenta on a GUID change.
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            var unlit = Shader.Find("HDRP/Unlit");
             if (m == null)
             {
-                m = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
+                m = new Material(unlit);
                 AssetDatabase.CreateAsset(m, path);
             }
             else
             {
-                m.shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+                m.shader = unlit;
             }
-            m.SetTexture("_BaseMap", tex);
-            m.SetColor("_BaseColor", baseColor);
-            m.SetFloat("_Surface", 1f);   // transparent
-            m.SetFloat("_Blend", 0f);     // alpha
-            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            m.SetTexture("_UnlitColorMap", tex);
+            m.SetColor("_UnlitColor", baseColor);
+            // Alpha-blended transparent; ValidateMaterial derives the blend state + keywords from these.
+            m.SetFloat("_SurfaceType", 1f);
+            m.SetFloat("_BlendMode", 0f);
             m.SetFloat("_ZWrite", 0f);
-            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            m.renderQueue = 3000;
+            HDMaterial.ValidateMaterial(m);
             EditorUtility.SetDirty(m);
             return m;
         }

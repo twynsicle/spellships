@@ -1,9 +1,11 @@
 using System.Collections.Generic;
+using System.IO;
 using Spellships.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 
 namespace Spellships.Editor
 {
@@ -23,8 +25,14 @@ namespace Spellships.Editor
         private const string MapAssetPath = "Assets/Configs/MapLayout.asset";
         private const string MeshAssetPath = "Assets/Generated/WorldTerrain.mesh";
         private const string ShoreMaterialPath = "Assets/Materials/TerrainShore.mat";
-        private const string WaterMaterialPath = "Assets/Materials/Water.mat";
-        private const string ShoreShaderName = "Spellships/TerrainShore";
+        private const string ShoreTexturePath = "Assets/Generated/TerrainShoreAlbedo.png";
+
+        // Baked shore-foam band (see BakeShoreTexture): metres of fade above/below the waterline.
+        // Kept soft — a subtle surf tint, not a hard white line.
+        private const float FoamRise = 0.45f;
+        private const float FoamSink = 0.35f;
+        private const float FoamStrength = 0.4f;
+        private static readonly Color FoamColor = new Color(0.9f, 0.93f, 0.95f);
 
         [MenuItem("Spellships/Bake Terrain From MapLayout")]
         public static void Bake()
@@ -39,7 +47,8 @@ namespace Spellships.Editor
             Mesh mesh = BuildMesh(map);
             SaveMesh(mesh);
 
-            Material shore = LoadOrCreateShoreMaterial();
+            Texture2D shoreAlbedo = BakeShoreTexture(map);
+            Material shore = LoadOrCreateShoreMaterial(shoreAlbedo);
 
             GameObject terrain = FindOrCreate("WorldTerrain");
             terrain.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
@@ -51,7 +60,6 @@ namespace Spellships.Editor
             Ensure<MeshCollider>(terrain).sharedMesh = mesh;
 
             BuildWater(map);
-            DisableLegacyGround();
 
             // Persist the baked scene objects (WorldTerrain, WorldWater, the disabled
             // Ground) immediately. They exist only in the scene, not in the .mesh asset, so
@@ -83,6 +91,7 @@ namespace Spellships.Editor
 
             var vertices = new Vector3[nx * nz];
             var colors = new Color[nx * nz];
+            var uvs = new Vector2[nx * nz];
             for (int j = 0; j < nz; j++)
             {
                 for (int i = 0; i < nx; i++)
@@ -95,9 +104,12 @@ namespace Spellships.Editor
 
                     float t = Mathf.Clamp01((y - bandLo) / (bandHi - bandLo));
                     float grassWeight = t * t * (3f - 2f * t);
-                    // Linearise: the shader reads vertex colour as raw albedo, so the
-                    // authored sRGB colours must match what a material tint would upload.
                     colors[v] = Color.Lerp(map.sandColor, map.grassColor, grassWeight).linear;
+
+                    // Planar world-XZ UVs so the baked shore-albedo texture (same gradient, baked
+                    // top-down) lines up 1:1 with the relief. Vertex colours are kept for any tool
+                    // that still wants them, but HDRP/Lit reads the texture, not vertex colour.
+                    uvs[v] = new Vector2((x - originX) / map.worldSize.x, (z - originZ) / map.worldSize.y);
                 }
             }
 
@@ -123,6 +135,7 @@ namespace Spellships.Editor
             var mesh = new Mesh { name = "WorldTerrain", indexFormat = IndexFormat.UInt32 };
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);
+            mesh.SetUVs(0, uvs);
             mesh.SetTriangles(triangles, 0);
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
@@ -142,15 +155,11 @@ namespace Spellships.Editor
             AssetDatabase.CreateAsset(mesh, MeshAssetPath);
         }
 
-        private static Material LoadOrCreateShoreMaterial()
+        // Stock HDRP/Lit driven by the baked shore-albedo texture. Modified in place so the
+        // material GUID stays stable (the mesh renderer and any prefabs keep referencing it).
+        private static Material LoadOrCreateShoreMaterial(Texture2D shoreAlbedo)
         {
-            Shader shader = Shader.Find(ShoreShaderName);
-            if (shader == null)
-            {
-                Debug.LogError($"TerrainBaker: shader '{ShoreShaderName}' not found (compile error?).");
-                return AssetDatabase.LoadAssetAtPath<Material>(ShoreMaterialPath);
-            }
-
+            Shader shader = Shader.Find("HDRP/Lit");
             Material material = AssetDatabase.LoadAssetAtPath<Material>(ShoreMaterialPath);
             if (material == null)
             {
@@ -162,44 +171,129 @@ namespace Spellships.Editor
                 material.shader = shader;
             }
 
-            // White tint so the baked vertex colours show as authored.
+            // White tint so the baked albedo shows as authored; matte, slightly rough ground.
             material.SetColor("_BaseColor", Color.white);
+            if (shoreAlbedo != null)
+            {
+                material.SetTexture("_BaseColorMap", shoreAlbedo);
+            }
+            material.SetFloat("_Smoothness", 0.12f);
+            HDMaterial.ValidateMaterial(material);
             EditorUtility.SetDirty(material);
             return material;
         }
 
+        // Bakes the sand->grass shoreline as a top-down albedo texture covering the world bounds,
+        // using the same height-band blend the mesh would have shown in vertex colour. Sampled by
+        // the terrain's planar UVs, this reproduces the shore gradient on HDRP/Lit (which can't read
+        // vertex colour) without hand-authoring a Shader Graph.
+        private static Texture2D BakeShoreTexture(MapLayout map)
+        {
+            var field = new ChannelField(map);
+
+            int texW = 1024;
+            int texH = Mathf.Max(1, Mathf.RoundToInt(texW * map.worldSize.y / map.worldSize.x));
+            float originX = map.worldCenter.x - map.worldSize.x * 0.5f;
+            float originZ = map.worldCenter.y - map.worldSize.y * 0.5f;
+
+            float band = Mathf.Max(0.0001f, map.shoreBlend);
+            float bandLo = map.waterY + map.sandHeight - band;
+            float bandHi = map.waterY + map.sandHeight + band;
+
+            var tex = new Texture2D(texW, texH, TextureFormat.RGBA32, true);
+            var px = new Color[texW * texH];
+            for (int j = 0; j < texH; j++)
+            {
+                for (int i = 0; i < texW; i++)
+                {
+                    float x = originX + (i + 0.5f) / texW * map.worldSize.x;
+                    float z = originZ + (j + 0.5f) / texH * map.worldSize.y;
+                    float y = field.HeightAt(new Vector2(x, z));
+                    float t = Mathf.Clamp01((y - bandLo) / (bandHi - bandLo));
+                    float grassWeight = t * t * (3f - 2f * t);
+                    Color ground = Color.Lerp(map.sandColor, map.grassColor, grassWeight);
+
+                    // A foam line baked into the shore: HDRP's simulation foam is wave-driven, so a
+                    // calm river produces none at the bank. A static band hugging the waterline reads
+                    // as lapping shore foam from the play camera. The band (~0.5 m above to ~0.4 m
+                    // below the waterline) is wider than the gentle swell, so the moving waterline
+                    // stays inside it. Foam slightly underwater shows through the shallow bank water.
+                    float toWater = y - map.waterY;
+                    float foam = toWater >= 0f
+                        ? 1f - Mathf.Clamp01(toWater / FoamRise)
+                        : 1f - Mathf.Clamp01(-toWater / FoamSink);
+                    foam = Mathf.Clamp01(foam);
+                    foam = foam * foam * (3f - 2f * foam) * FoamStrength;
+                    px[j * texW + i] = Color.Lerp(ground, FoamColor, foam);
+                }
+            }
+            tex.SetPixels(px);
+            tex.Apply();
+
+            if (!AssetDatabase.IsValidFolder("Assets/Generated"))
+            {
+                AssetDatabase.CreateFolder("Assets", "Generated");
+            }
+            File.WriteAllBytes(Path.GetFullPath(ShoreTexturePath), tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            AssetDatabase.ImportAsset(ShoreTexturePath);
+
+            if (AssetImporter.GetAtPath(ShoreTexturePath) is TextureImporter importer)
+            {
+                importer.textureType = TextureImporterType.Default;
+                importer.sRGBTexture = true;
+                importer.wrapMode = TextureWrapMode.Clamp;
+                importer.mipmapEnabled = true;
+                importer.SaveAndReimport();
+            }
+
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(ShoreTexturePath);
+        }
+
+        // The HDRP Water System renders the surface itself, so WorldWater is no longer a mesh
+        // plane but a WaterSurface component sitting at the map's water level. An infinite ocean
+        // fills every channel at once; the banks rise above waterY so water only shows where the
+        // terrain dips below it. Script Interactions are on so gameplay can query wave height for
+        // ship bob/buoyancy (see WaterProbe), and the swell is slowed so it adds feel without
+        // throwing off aim.
         private static void BuildWater(MapLayout map)
         {
             GameObject water = GameObject.Find("WorldWater");
             if (water == null)
             {
-                water = GameObject.CreatePrimitive(PrimitiveType.Plane);
-                water.name = "WorldWater";
-                Object.DestroyImmediate(water.GetComponent<MeshCollider>());
+                water = new GameObject("WorldWater");
                 Undo.RegisterCreatedObjectUndo(water, "Create WorldWater");
             }
+            water.SetActive(true);
 
-            // The water sheet sits a hair below the surface so it doesn't z-fight the
-            // shoreline where the land mesh crosses the waterline. Unity's plane is 10
-            // units across at scale 1.
-            water.transform.position = new Vector3(map.worldCenter.x, map.waterY - 0.05f, map.worldCenter.y);
-            water.transform.localScale = new Vector3(map.worldSize.x / 10f, 1f, map.worldSize.y / 10f);
+            // Drop any legacy plane-mesh components left over from the custom-shader water.
+            DestroyIfPresent<MeshCollider>(water);
+            DestroyIfPresent<MeshRenderer>(water);
+            DestroyIfPresent<MeshFilter>(water);
 
-            Material waterMaterial = AssetDatabase.LoadAssetAtPath<Material>(WaterMaterialPath);
-            if (waterMaterial != null)
-            {
-                water.GetComponent<MeshRenderer>().sharedMaterial = waterMaterial;
-            }
-        }
+            water.transform.SetPositionAndRotation(
+                new Vector3(map.worldCenter.x, map.waterY, map.worldCenter.y), Quaternion.identity);
+            water.transform.localScale = Vector3.one;
 
-        private static void DisableLegacyGround()
-        {
-            // The old flat ground plane sat at y=0 and would z-fight the new relief.
-            GameObject ground = GameObject.Find("Ground");
-            if (ground != null)
-            {
-                ground.SetActive(false);
-            }
+            WaterSurface surface = Ensure<WaterSurface>(water);
+            surface.surfaceType = WaterSurfaceType.OceanSeaLake;
+            surface.geometryType = WaterGeometryType.Infinite;
+            surface.scriptInteractions = true;
+            surface.cpuEvaluateRipples = true;
+            surface.timeMultiplier = 0.6f;
+
+            // This is a wide river, not open ocean: keep the swell gentle so heavy ships ride it
+            // rather than getting tossed. HDRP's ocean defaults (windSpeed 30, chaos 0.8) produce
+            // metre-scale waves that hulls visibly clip through, so dial the largest band right down.
+            surface.largeWindSpeed = 16f;
+            surface.largeChaos = 0.5f;
+            surface.largeBand0Multiplier = 0.7f;
+
+            // Dense, deep read: a short absorption distance hides the sea floor (and its shadows)
+            // so the channel doesn't look shallow, and caustics off removes the floor light patterns
+            // that reinforce shallowness.
+            surface.absorptionDistance = 1.0f;
+            surface.caustics = false;
         }
 
         private static GameObject FindOrCreate(string name)
@@ -218,6 +312,15 @@ namespace Spellships.Editor
         {
             T component = go.GetComponent<T>();
             return component != null ? component : go.AddComponent<T>();
+        }
+
+        private static void DestroyIfPresent<T>(GameObject go) where T : Component
+        {
+            T component = go.GetComponent<T>();
+            if (component != null)
+            {
+                Object.DestroyImmediate(component);
+            }
         }
     }
 }

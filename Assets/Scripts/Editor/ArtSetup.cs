@@ -2,6 +2,7 @@ using System.IO;
 using Spellships.Combat;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering.HighDefinition;
 
 namespace Spellships.Editor
 {
@@ -171,19 +172,25 @@ namespace Spellships.Editor
 
         // The PirateKit FBX share one palette atlas, but Unity imports their "Atlas" material
         // without binding the texture, so the hulls come in white. Bind it once on a shared
-        // material the swaps assign to the pirate models' renderers.
+        // material the swaps assign to the pirate models' renderers. Modified in place (never
+        // deleted) so the material GUID stays stable and prefab references survive a re-run.
         private static void EnsureAtlasMaterial()
         {
-            if (AssetDatabase.LoadAssetAtPath<Material>(PirateAtlasMaterial) != null)
+            var material = AssetDatabase.LoadAssetAtPath<Material>(PirateAtlasMaterial);
+            if (material == null)
             {
-                return;
+                material = new Material(HdrpLit);
+                AssetDatabase.CreateAsset(material, PirateAtlasMaterial);
+            }
+            else
+            {
+                material.shader = HdrpLit;
             }
 
-            var material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
             var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(PirateAtlasTexture);
             if (texture != null)
             {
-                material.SetTexture("_BaseMap", texture);
+                material.SetTexture("_BaseColorMap", texture);
             }
             else
             {
@@ -192,10 +199,8 @@ namespace Spellships.Editor
 
             // Sails and flags are single-quad geometry; render both faces so they aren't
             // see-through from behind. (The closed hull is unaffected — its backfaces never show.)
-            material.SetFloat("_Cull", 0f);
-            material.doubleSidedGI = true;
-
-            AssetDatabase.CreateAsset(material, PirateAtlasMaterial);
+            MakeDoubleSided(material);
+            EditorUtility.SetDirty(material);
         }
 
         // The boat's sail is a single-quad mesh with one-sided normals, so it vanishes when
@@ -206,6 +211,12 @@ namespace Spellships.Editor
         private static void MakeSailsDoubleSided(GameObject visual)
         {
             Material doubleSided = AssetDatabase.LoadAssetAtPath<Material>(EnemySailMaterial);
+            // An existing sail material from a prior (URP) run must be re-pointed at HDRP/Lit,
+            // preserving its look, so it doesn't render magenta.
+            if (doubleSided != null)
+            {
+                UpgradeSailToHdrp(doubleSided);
+            }
             bool matched = false;
 
             foreach (Renderer renderer in visual.GetComponentsInChildren<Renderer>())
@@ -239,16 +250,59 @@ namespace Spellships.Editor
 
         private static Material CreateDoubleSidedSail(Material source)
         {
-            var mat = new Material(source.shader);
-            // Carry over the look (stripes / colour) from the embedded sail material.
-            if (source.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", source.GetTexture("_BaseMap"));
-            if (source.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", source.GetColor("_BaseColor"));
-            if (source.HasProperty("_MainTex")) mat.SetTexture("_MainTex", source.GetTexture("_MainTex"));
-            if (source.HasProperty("_Color")) mat.SetColor("_Color", source.GetColor("_Color"));
-            mat.SetFloat("_Cull", 0f);
-            mat.doubleSidedGI = true;
+            var mat = new Material(HdrpLit);
+            // Carry over the look (stripes / colour) from the embedded sail material, mapping
+            // whatever source property layout it has (URP _BaseMap / legacy _MainTex) onto HDRP's.
+            mat.SetTexture("_BaseColorMap", ReadBaseTexture(source));
+            mat.SetColor("_BaseColor", ReadBaseColor(source));
+            MakeDoubleSided(mat);
             AssetDatabase.CreateAsset(mat, EnemySailMaterial);
             return mat;
+        }
+
+        // Re-point an existing sail material at HDRP/Lit while keeping its current texture/colour,
+        // so a material authored on the old URP pipeline survives the migration GUID-stable.
+        private static void UpgradeSailToHdrp(Material mat)
+        {
+            Texture baseTex = ReadBaseTexture(mat);
+            Color baseColor = ReadBaseColor(mat);
+            mat.shader = HdrpLit;
+            if (baseTex != null)
+            {
+                mat.SetTexture("_BaseColorMap", baseTex);
+            }
+            mat.SetColor("_BaseColor", baseColor);
+            MakeDoubleSided(mat);
+            EditorUtility.SetDirty(mat);
+        }
+
+        private static Shader HdrpLit => Shader.Find("HDRP/Lit");
+
+        // HDRP expresses two-sided rendering through cull props + keywords rather than URP's single
+        // _Cull float; HDMaterial.ValidateMaterial regenerates the keywords/passes from the props.
+        private static void MakeDoubleSided(Material mat)
+        {
+            mat.SetFloat("_DoubleSidedEnable", 1f);
+            mat.SetFloat("_DoubleSidedNormalMode", 1f);
+            mat.SetFloat("_CullMode", 0f);
+            mat.SetFloat("_CullModeForward", 0f);
+            mat.doubleSidedGI = true;
+            HDMaterial.ValidateMaterial(mat);
+        }
+
+        private static Texture ReadBaseTexture(Material m)
+        {
+            if (m.HasProperty("_BaseColorMap") && m.GetTexture("_BaseColorMap") != null) return m.GetTexture("_BaseColorMap");
+            if (m.HasProperty("_BaseMap") && m.GetTexture("_BaseMap") != null) return m.GetTexture("_BaseMap");
+            if (m.HasProperty("_MainTex") && m.GetTexture("_MainTex") != null) return m.GetTexture("_MainTex");
+            return null;
+        }
+
+        private static Color ReadBaseColor(Material m)
+        {
+            if (m.HasProperty("_BaseColor")) return m.GetColor("_BaseColor");
+            if (m.HasProperty("_Color")) return m.GetColor("_Color");
+            return Color.white;
         }
 
         // Attaches the shared TeamColorAccent (tinting only the model's accent slots by team) and

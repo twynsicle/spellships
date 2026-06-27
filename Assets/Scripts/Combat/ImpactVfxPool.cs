@@ -1,3 +1,4 @@
+using Spellships.World;
 using UnityEngine;
 
 namespace Spellships.Combat
@@ -24,9 +25,6 @@ namespace Spellships.Combat
         [Header("Water spurt")]
         [SerializeField] private GameObject waterSplashPrefab;
         [SerializeField] private int waterPoolSize = 40;
-
-        [Tooltip("World Y of the water surface; water spurts snap here so they sit on the sheet.")]
-        [SerializeField] private float waterLevel = 0f;
 
         [Header("Wood hit")]
         [SerializeField] private GameObject woodHitPrefab;
@@ -82,8 +80,10 @@ namespace Spellships.Combat
             switch (kind)
             {
                 case ImpactKind.Water:
-                    // Spurt straight up from the surface regardless of the shell's heading.
-                    Emit(waterPool, ref waterCursor, new Vector3(position.x, waterLevel, position.z), Quaternion.identity);
+                    // Spurt straight up from the wave surface (sampled at the impact XZ) regardless
+                    // of the shell's heading.
+                    Vector3 surfacePos = new Vector3(position.x, WaterProbe.SampleHeight(position), position.z);
+                    Emit(waterPool, ref waterCursor, surfacePos, Quaternion.identity);
                     break;
                 case ImpactKind.Wood:
                     // Fire the splinters on along the cannonball's travel direction.
