@@ -28,10 +28,11 @@ namespace Spellships.Editor
         private const string ShoreTexturePath = "Assets/Generated/TerrainShoreAlbedo.png";
 
         // Baked shore-foam band (see BakeShoreTexture): metres of fade above/below the waterline.
-        private const float FoamRise = 0.55f;
-        private const float FoamSink = 0.45f;
-        private const float FoamStrength = 0.8f;
-        private static readonly Color FoamColor = new Color(0.95f, 0.97f, 1f);
+        // Kept soft — a subtle surf tint, not a hard white line.
+        private const float FoamRise = 0.45f;
+        private const float FoamSink = 0.35f;
+        private const float FoamStrength = 0.4f;
+        private static readonly Color FoamColor = new Color(0.9f, 0.93f, 0.95f);
 
         [MenuItem("Spellships/Bake Terrain From MapLayout")]
         public static void Bake()
