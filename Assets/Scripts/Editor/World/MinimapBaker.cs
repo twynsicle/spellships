@@ -7,7 +7,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.Rendering.Universal;
+using UnityEngine.Rendering.HighDefinition;
 
 namespace Spellships.Editor
 {
@@ -77,6 +77,7 @@ namespace Spellships.Editor
 
             var camGo = new GameObject("~MinimapBakeCamera");
             var cam = camGo.AddComponent<Camera>();
+            camGo.AddComponent<HDAdditionalCameraData>();
             cam.orthographic = true;
             // orthographicSize is the half-height in world units; an explicit aspect matched to the
             // (non-square) texture makes the half-width = size * aspect = halfExtent.x, so the image
@@ -98,7 +99,7 @@ namespace Spellships.Editor
             var prev = RenderTexture.active;
             try
             {
-                var request = new UniversalRenderPipeline.SingleCameraRequest { destination = rt };
+                var request = new HDRenderPipeline.StandardRequest { destination = rt };
                 if (RenderPipeline.SupportsRenderRequest(cam, request))
                 {
                     RenderPipeline.SubmitRenderRequest(cam, request);

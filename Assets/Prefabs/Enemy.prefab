@@ -37,8 +37,8 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 7200032290297925668}
   - {fileID: 8827815930853429389}
+  - {fileID: 2542435095897997143}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!65 &8953449429198980612
@@ -147,6 +147,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Spellships::Spellships.Combat.Health
   ShowTopMostFoldoutHeaderGroup: 1
   maxHealth: 20
+  despawnOnDeath: 1
 --- !u!114 &3726225852102096789
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5072,7 +5073,7 @@ MonoBehaviour:
   maxRate: 45
   minSpeed: 0.15
   waterLevel: -0.05
---- !u!1001 &7233095758305671119
+--- !u!1001 &2648734792811616444
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -5145,8 +5146,8 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: e5895115c938d1243b4fe50c1cbf1009, type: 3}
---- !u!4 &7200032290297925668 stripped
+--- !u!4 &2542435095897997143 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: e5895115c938d1243b4fe50c1cbf1009, type: 3}
-  m_PrefabInstance: {fileID: 7233095758305671119}
+  m_PrefabInstance: {fileID: 2648734792811616444}
   m_PrefabAsset: {fileID: 0}
