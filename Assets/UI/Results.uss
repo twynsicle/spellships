@@ -97,6 +97,11 @@
     color: rgb(150, 160, 170);
 }
 
+/* AI fill ships read slightly muted to set them apart from human players. */
+.score-row--ai .col--name {
+    color: rgb(170, 180, 190);
+}
+
 .score-row--total {
     border-top-width: 1px;
     border-top-color: rgba(255, 255, 255, 0.18);

@@ -11,10 +11,11 @@ namespace Spellships.Session
         Tower
     }
 
-    /// <summary>Which scoreboard row a kill is credited to: a player, or a whole team's creeps or towers.</summary>
+    /// <summary>Which scoreboard row a kill or death belongs to.</summary>
     public enum ScoreActor
     {
         Player,
+        AiShip,
         Creeps,
         Towers
     }
@@ -61,6 +62,17 @@ namespace Spellships.Session
                 case CombatantKind.Turret: return KillCategory.Tower;
                 default: return KillCategory.None; // a structure (base) falling is the win, not a tallied kill
             }
+        }
+
+        /// <summary>
+        /// Results ranking comparator for two ship rows: most enemy ships killed first, ties broken by
+        /// turret kills then creep kills. Returns negative when A outranks B (so A sorts before it).
+        /// </summary>
+        public static int CompareShipRank(int aPlayers, int aTowers, int aCreeps, int bPlayers, int bTowers, int bCreeps)
+        {
+            if (aPlayers != bPlayers) return bPlayers - aPlayers;
+            if (aTowers != bTowers) return bTowers - aTowers;
+            return bCreeps - aCreeps;
         }
     }
 }

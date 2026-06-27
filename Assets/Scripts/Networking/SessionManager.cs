@@ -38,9 +38,12 @@ namespace Spellships.Networking
 
         private readonly NetworkList<PlayerSlot> roster = new NetworkList<PlayerSlot>();
 
-        // The match scoreboard: one row per real player plus a creeps and a towers row per team, so
-        // every kill is attributed. Cleared and re-seeded on each Game load.
+        // The match scoreboard: one row per ship (real player or AI fill) plus a creeps and a towers
+        // row per team, so every kill and ship death is attributed. Re-seeded on each Game load.
         private readonly NetworkList<ScoreEntry> scores = new NetworkList<ScoreEntry>();
+
+        // The seat plan for the current match (server-only), kept so a dead ship respawns into its seat.
+        private readonly List<Seat> currentSeats = new List<Seat>();
 
         // The team that won the match just played; read by the Results screen (the per-Game
         // MatchController is already gone by the time Results loads).
@@ -233,8 +236,6 @@ namespace Spellships.Networking
                 return;
             }
 
-            ResetScores();
-
             List<RosterEntry> realPlayers = new List<RosterEntry>(roster.Count);
             for (int i = 0; i < roster.Count; i++)
             {
@@ -243,20 +244,32 @@ namespace Spellships.Networking
             }
 
             List<Seat> seats = SeatPlanner.Plan(realPlayers, config.playersPerTeam);
+
+            // Keep the plan so a dead ship can be respawned into its exact seat (team + colour + slot).
+            currentSeats.Clear();
+            currentSeats.AddRange(seats);
+
+            ResetScores(seats);
             ShipSpawnService.SpawnSeats(shipPrefab, seats);
         }
 
         // --- Scoring (server) ---
 
-        // Fresh, zeroed scoreboard for a new match: a row per real player plus a creeps and a towers
-        // row for each team, so every kill (player, creep, or tower) has a row to land in.
-        private void ResetScores()
+        // Fresh, zeroed scoreboard for a new match: a row per ship seat (real player or AI fill) plus a
+        // creeps and a towers row for each team, so every kill and ship death has a row to land in.
+        private void ResetScores(IReadOnlyList<Seat> seats)
         {
             scores.Clear();
-            for (int i = 0; i < roster.Count; i++)
+            for (int i = 0; i < seats.Count; i++)
             {
-                PlayerSlot slot = roster[i];
-                scores.Add(new ScoreEntry { Actor = ScoreActor.Player, ClientId = slot.ClientId, Team = slot.Team });
+                Seat seat = seats[i];
+                scores.Add(new ScoreEntry
+                {
+                    Actor = seat.IsAI ? ScoreActor.AiShip : ScoreActor.Player,
+                    ClientId = seat.ClientId,
+                    Team = seat.Team,
+                    ColorIndex = seat.ColorIndex,
+                });
             }
 
             AddTeamActorRow(Team.Friendly, ScoreActor.Creeps);
@@ -333,6 +346,60 @@ namespace Spellships.Networking
             }
 
             return -1;
+        }
+
+        /// <summary>Server: record that a ship died, incrementing its scoreboard row's death count.</summary>
+        public void CreditShipDeath(Team team, bool isAi, ulong clientId, int colorIndex)
+        {
+            if (!IsServer)
+            {
+                return;
+            }
+
+            for (int i = 0; i < scores.Count; i++)
+            {
+                ScoreEntry entry = scores[i];
+                bool match = isAi
+                    ? entry.Actor == ScoreActor.AiShip && entry.Team == team && entry.ColorIndex == colorIndex
+                    : entry.Actor == ScoreActor.Player && entry.ClientId == clientId;
+                if (match)
+                {
+                    entry.Deaths++;
+                    scores[i] = entry;
+                    return;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Server: respawn the ship for a seat (team + colour) at its team's spawn point. Called by the
+        /// match controller after the respawn delay; reuses the stored seat plan for the spawn slot.
+        /// </summary>
+        public void RespawnSeat(Team team, int colorIndex)
+        {
+            if (!IsServer || shipPrefab == null)
+            {
+                return;
+            }
+
+            // A seat's index within its team is its dense spawn slot (matches ShipSpawnService).
+            int slot = 0;
+            for (int i = 0; i < currentSeats.Count; i++)
+            {
+                Seat seat = currentSeats[i];
+                if (seat.Team != team)
+                {
+                    continue;
+                }
+
+                if (seat.ColorIndex == colorIndex)
+                {
+                    ShipSpawnService.SpawnSeat(shipPrefab, seat, slot);
+                    return;
+                }
+
+                slot++;
+            }
         }
 
         /// <summary>Server: the per-Game match controller calls this when a match ends, to show Results.</summary>

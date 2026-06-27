@@ -158,9 +158,9 @@ Built on **Netcode for GameObjects** from day one:
 | Script | Role |
 | --- | --- |
 | `Networking/GameBootstrap` | In Bootstrap: the main editor (and a build) starts Host then hands off to `SessionManager` to load the lobby; extra Multiplayer-Play-Mode instances start as clients and connect to it (`CurrentPlayer.IsMainEditor`). |
-| `Networking/SessionManager` | Persistent, server-authoritative session: owns the replicated `SessionPhase`, the `NetworkList<PlayerSlot>` lobby roster (seat-change RPCs with per-team colour uniqueness), and the `NetworkList<ScoreEntry>` match scoreboard (`CreditKill` per death — players plus per-team creeps/towers; reset each Game load); drives the Lobby → Game → Results loop via NGO networked scene loads and survives them (`DontDestroyOnLoad`). Host `StartGameRpc` / `RequestReplayRpc` step the loop. |
+| `Networking/SessionManager` | Persistent, server-authoritative session: owns the replicated `SessionPhase`, the `NetworkList<PlayerSlot>` lobby roster (seat-change RPCs with per-team colour uniqueness), and the `NetworkList<ScoreEntry>` match scoreboard (a row per ship — real or AI — plus per-team creeps/towers; `CreditKill`/`CreditShipDeath` per death, reset each Game load); drives the Lobby → Game → Results loop via NGO networked scene loads and survives them (`DontDestroyOnLoad`). `RespawnSeat` respawns a dead ship into its seat. Host `StartGameRpc` / `RequestReplayRpc` step the loop. |
 | `Networking/PlayerSlot` | One replicated lobby seat (client id, name, team, colour index, ready, isAI); blittable + `IEquatable` for the roster NetworkList. |
-| `Networking/ScoreEntry` | One replicated scoreboard row — players/creeps/towers destroyed by one actor: a player (by client id) or a whole team's creeps or towers (by team); blittable + `IEquatable` for the scores NetworkList. |
+| `Networking/ScoreEntry` | One replicated scoreboard row — players/creeps/towers destroyed plus deaths, for one actor: a ship (a real player by client id, or an AI fill by team + colour) or a whole team's creeps/towers; blittable + `IEquatable` for the scores NetworkList. |
 | `Networking/ClientNetworkTransform` | Owner-authoritative `NetworkTransform` for the ship. |
 | `Ship/ShipInput` | Pure Move-vector → throttle/turn mapping + input reader. |
 | `Ship/ShipMovementController` | Owner-side Rigidbody tank steering; applies keel lateral-grip (`KeelMath`) so the hull tracks its heading instead of skidding; applies the speed-boost multiplier; exposes speed for the HUD. |
@@ -203,13 +203,13 @@ Built on **Netcode for GameObjects** from day one:
 | `UI/MinimapShipMarker` | `Painter2D` minimap marker: a boat that points the ship's heading, plus a camera-angle cone for the local ship. |
 | `UI/LobbyController` | Drives the lobby screen: two team columns from the roster, name/team/colour pickers (taken colours and full teams grey out), host-only Start; all changes go through `SessionManager` RPCs. |
 | `UI/LocalPlayerPrefs` | Persists the local player's name/team/colour across app restarts (PlayerPrefs); sent to the server on lobby entry. |
-| `UI/ResultsController` | Drives the Results screen: a full-screen scoreboard with the two teams stacked as tables (player rows joined to the roster + per-team creeps/towers + a totals row; the local player's row highlighted) from the replicated `Scores`/`Roster`, a winner title, and a host-only Replay → lobby (bottom-right). |
+| `UI/ResultsController` | Drives the Results screen: a full-screen scoreboard with the two teams stacked as tables — ship rows (real players joined to the roster, AI fill named `[AI] {colour}`) ranked by enemy ships killed (ties: towers then creeps), then per-team creeps/towers and a totals row, with a Deaths column and the local player's row highlighted — from the replicated `Scores`/`Roster`, a winner title, and a host-only Replay → lobby (bottom-right). |
 | `Input/InputSystem_Actions` | Generated input wrapper (lives here so it shares the `Spellships` assembly). |
 | `World/MapLayout` | Authored source of truth: lanes, relief params, bases, turret sites. |
 | `World/ChannelField` / `ChannelFieldMath` | Channel signed-distance field + pure relief/geometry math, incl. `HillElevation` (additive inland Perlin hills) (unit tested). |
 | `World/ChannelFieldAuthority` | Scene holder that builds the `ChannelField` and exposes it to ships. |
 | `World/TurretPlacer` | Server-spawns turrets from `MapLayout` on server start, into the Game scene (`destroyWithScene`) so they clear on the Results transition. |
-| `Match/MatchController` | Server-authoritative match lifecycle and the session-scoped owner of `CombatantRegistry`. Scene NetworkObject with a static `Instance` (like `ChannelFieldAuthority`); replicates `MatchPhase` + the winning `Team`. Reports every combatant death to `SessionManager.CreditKill` (attributed via `CombatantId`); when a base (outpost) falls the other team wins and, after `MatchConfig.restartDelay` (the end-banner duration), hands off to `SessionManager` to load Results — no in-place restart. Gates `OutpostSpawner` to `InProgress`. |
+| `Match/MatchController` | Server-authoritative match lifecycle and the session-scoped owner of `CombatantRegistry`. Scene NetworkObject with a static `Instance` (like `ChannelFieldAuthority`); replicates `MatchPhase` + the winning `Team`. Reports every combatant death to `SessionManager.CreditKill` (attributed via `CombatantId`); a dead ship's death is tallied (`CreditShipDeath`) and its seat respawned after `MatchConfig.respawnDelay`. When a base (outpost) falls the other team wins and, after `MatchConfig.restartDelay` (the end-banner duration), hands off to `SessionManager` to load Results — no in-place restart. Gates `OutpostSpawner` and respawns to `InProgress`. |
 | `Match/MatchPhase` | WaitingForPlayers → InProgress → Ended enum, replicated to every peer for the HUD (Core). |
 | `Match/MatchRules` | Pure win resolution — the team whose base still stands (unit tested, Core). |
 | `Core/Session/SessionPhase` | Lobby → InGame → Results enum, replicated by `SessionManager` (Core). |
@@ -218,7 +218,7 @@ Built on **Netcode for GameObjects** from day one:
 | `Core/Session/RosterMath` | Pure roster maths: AI-fill counts, default-team choice, and team-capacity check (unit tested, Core). |
 | `Core/Session/PlayerName` | Pure display-name validation: trim, length cap, reject blank (unit tested, Core). |
 | `Core/Session/SeatPlanner` | Pure match seating: roster → per-team seats, real players first then inert AI fill, colours unique (unit tested, Core). |
-| `Core/Session/ScoreTally` | Pure scoring rules: which column a kill counts toward, the scoreboard-row actor (player / creeps / towers), and a per-row tally (unit tested, Core). |
+| `Core/Session/ScoreTally` | Pure scoring rules: which column a kill counts toward, the scoreboard-row actor (player / AI ship / creeps / towers), a per-row tally, and the results ranking (`CompareShipRank`: ships, then towers, then creeps) (unit tested, Core). |
 | `Core/Combat/CombatantKind` | Ship/Unit/Structure/Turret enum (drives targeting, the unit cap, minimap, scoring) (Core). |
 | `Core/Combat/CombatantId` | Blittable kill-attribution id — a real player (by client id), a team's creeps or towers (by team), or None; threaded through the damage chain (Core). |
 | `Editor/World/TerrainBaker` | Edit-time bake: relief mesh (gentle banks + rolling hills) with a vertex-colour shore + water plane; saves the scene (menu item). |
@@ -319,9 +319,11 @@ EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
 - Promote ability hotkeys from raw `Keyboard` reads to dedicated input actions.
 - **Lobby → Game → Results loop is functional end-to-end** (lobby pick + host Start →
   roster-driven spawn with inert AI fill → kills attributed to the player, creep, or tower that
-  dealt them → base falls → a full-screen Results scoreboard with per-player and per-team
-  creeps/towers rows → host Replay → lobby; MPPM-testable). Remaining is polish: lobby **visual
-  design**, real **AI behaviour** (fill ships are inert), handling **>6 players** (spectators), and
+  dealt them → dead ships respawn after a delay → base falls → a full-screen Results scoreboard
+  (player + AI ship rows ranked by ships killed, per-team creeps/towers, kills and deaths) → host
+  Replay → lobby; MPPM-testable). Remaining is polish: lobby **visual design**, real **AI
+  behaviour** (fill ships are inert but now respawn), a respawn/death-cam **UI** for the dead
+  window, handling **>6 players** (spectators), and
   the per-ship colour reads muddy on the single-atlas hull (a dedicated accent surface would be
   cleaner).
 - Game-feel tuning of the new world: push-back force curve (`PushbackConfig`), creep

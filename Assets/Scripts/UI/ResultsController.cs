@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Spellships.Combat;
 using Spellships.Networking;
 using Spellships.Session;
@@ -9,12 +10,13 @@ namespace Spellships.UI
 {
     /// <summary>
     /// Drives the post-match Results screen: the two teams stacked as tables of per-actor scores
-    /// (players / creeps / towers destroyed), each with player rows joined to the roster for name +
-    /// colour, the team's aggregate creeps/towers rows, and a totals row. The local player's row is
-    /// highlighted. A winner title sits on top and a host-only Replay button bottom-right. Reads the
-    /// replicated <see cref="SessionManager.Scores"/> + <see cref="SessionManager.Roster"/> and goes
-    /// back to the lobby through the server RPC. Lazily acquires the persistent session like
-    /// <see cref="LobbyController"/>.
+    /// (enemy ships / creeps / towers destroyed, plus times died). Each team lists its ship rows — real
+    /// players (joined to the roster for name + colour) and AI fill ships (named "[AI] {colour}") —
+    /// ranked by enemy ships killed (ties broken by towers then creeps), then the team's aggregate
+    /// creeps/towers rows and a totals row. The local player's row is highlighted. A winner title sits
+    /// on top and a host-only Replay button bottom-right. Reads the replicated
+    /// <see cref="SessionManager.Scores"/> + <see cref="SessionManager.Roster"/>; Replay goes through
+    /// the server RPC. Lazily acquires the persistent session like <see cref="LobbyController"/>.
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
     public sealed class ResultsController : MonoBehaviour
@@ -28,6 +30,9 @@ namespace Spellships.UI
         private Button replayButton;
 
         private bool initialized;
+
+        // Reused each rebuild so sorting the ship rows doesn't allocate a list per team per change.
+        private readonly List<ScoreEntry> shipScratch = new List<ScoreEntry>();
 
         private void Awake()
         {
@@ -106,14 +111,14 @@ namespace Spellships.UI
             replayButton.style.display = isHost ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
-        // Player rows first (joined to the roster for name + colour), then the team's creeps and towers
-        // aggregate rows, then a totals row summing the whole team's output.
+        // Ship rows (real players + AI fill) ranked by enemy ships killed, then the team's creeps and
+        // towers aggregate rows, then a totals row summing the whole team's output.
         private void BuildTeam(Team team, VisualElement container, ulong localId)
         {
             container.Clear();
             NetworkList<ScoreEntry> scores = session.Scores;
 
-            int tp = 0, tc = 0, tt = 0;
+            shipScratch.Clear();
             ScoreEntry creeps = default;
             ScoreEntry towers = default;
             bool hasCreeps = false;
@@ -130,13 +135,8 @@ namespace Spellships.UI
                 switch (entry.Actor)
                 {
                     case ScoreActor.Player:
-                        if (TryFindSlot(entry.ClientId, out PlayerSlot slot))
-                        {
-                            container.Add(PlayerRow(slot, entry, entry.ClientId == localId));
-                            tp += entry.Players;
-                            tc += entry.Creeps;
-                            tt += entry.Towers;
-                        }
+                    case ScoreActor.AiShip:
+                        shipScratch.Add(entry);
                         break;
                     case ScoreActor.Creeps:
                         creeps = entry;
@@ -147,6 +147,20 @@ namespace Spellships.UI
                         hasTowers = true;
                         break;
                 }
+            }
+
+            shipScratch.Sort((a, b) =>
+                ScoreTally.CompareShipRank(a.Players, a.Towers, a.Creeps, b.Players, b.Towers, b.Creeps));
+
+            int tp = 0, tc = 0, tt = 0, td = 0;
+            foreach (ScoreEntry entry in shipScratch)
+            {
+                bool isLocal = entry.Actor == ScoreActor.Player && entry.ClientId == localId;
+                container.Add(ShipRow(entry, isLocal));
+                tp += entry.Players;
+                tc += entry.Creeps;
+                tt += entry.Towers;
+                td += entry.Deaths;
             }
 
             if (hasCreeps)
@@ -165,30 +179,52 @@ namespace Spellships.UI
                 tt += towers.Towers;
             }
 
-            container.Add(TotalRow(tp, tc, tt));
+            container.Add(TotalRow(tp, tc, tt, td));
         }
 
-        private VisualElement PlayerRow(PlayerSlot slot, ScoreEntry score, bool isLocal)
+        // A ship row: a real player (named from the roster) or an AI fill ship (named "[AI] {colour}").
+        private VisualElement ShipRow(ScoreEntry score, bool isLocal)
         {
             VisualElement row = NewRow();
+
+            string name;
+            int colorIndex;
+            if (score.Actor == ScoreActor.AiShip)
+            {
+                row.AddToClassList("score-row--ai");
+                colorIndex = score.ColorIndex;
+                name = "[AI] " + TeamColors.NameFor(score.Team, score.ColorIndex);
+            }
+            else if (TryFindSlot(score.ClientId, out PlayerSlot slot))
+            {
+                colorIndex = slot.ColorIndex;
+                name = slot.DisplayName.ToString();
+            }
+            else
+            {
+                // A player who left mid-match: keep their row for completeness, named by their colour.
+                colorIndex = score.ColorIndex;
+                name = TeamColors.NameFor(score.Team, score.ColorIndex);
+            }
+
             if (isLocal)
             {
                 row.AddToClassList("score-row--you");
+                name += "  (you)";
             }
 
             VisualElement swatch = new VisualElement();
             swatch.AddToClassList("col");
             swatch.AddToClassList("col--swatch");
-            swatch.style.backgroundColor = TeamColors.ColorFor(slot.Team, slot.ColorIndex);
+            swatch.style.backgroundColor = TeamColors.ColorFor(score.Team, colorIndex);
             row.Add(swatch);
 
-            string name = slot.DisplayName.ToString();
-            row.Add(NameCol(isLocal ? name + "  (you)" : name));
-            AddStats(row, score.Players, score.Creeps, score.Towers);
+            row.Add(NameCol(name));
+            AddStats(row, score.Players, score.Creeps, score.Towers, score.Deaths.ToString());
             return row;
         }
 
-        // A team's aggregate creeps / towers line.
+        // A team's aggregate creeps / towers line — kills only, so deaths read as a dash.
         private VisualElement AutoRow(string label, Team team, ScoreEntry score)
         {
             VisualElement row = NewRow();
@@ -201,11 +237,11 @@ namespace Spellships.UI
             row.Add(swatch);
 
             row.Add(NameCol(label));
-            AddStats(row, score.Players, score.Creeps, score.Towers);
+            AddStats(row, score.Players, score.Creeps, score.Towers, "-");
             return row;
         }
 
-        private VisualElement TotalRow(int players, int creeps, int towers)
+        private VisualElement TotalRow(int players, int creeps, int towers, int deaths)
         {
             VisualElement row = NewRow();
             row.AddToClassList("score-row--total");
@@ -216,7 +252,7 @@ namespace Spellships.UI
             row.Add(spacer);
 
             row.Add(NameCol("Total"));
-            AddStats(row, players, creeps, towers);
+            AddStats(row, players, creeps, towers, deaths.ToString());
             return row;
         }
 
@@ -235,16 +271,17 @@ namespace Spellships.UI
             return label;
         }
 
-        private static void AddStats(VisualElement row, int players, int creeps, int towers)
+        private static void AddStats(VisualElement row, int players, int creeps, int towers, string deaths)
         {
-            row.Add(StatCol(players));
-            row.Add(StatCol(creeps));
-            row.Add(StatCol(towers));
+            row.Add(StatCol(players.ToString()));
+            row.Add(StatCol(creeps.ToString()));
+            row.Add(StatCol(towers.ToString()));
+            row.Add(StatCol(deaths));
         }
 
-        private static Label StatCol(int value)
+        private static Label StatCol(string text)
         {
-            Label label = new Label(value.ToString());
+            Label label = new Label(text);
             label.AddToClassList("col");
             label.AddToClassList("col--stat");
             return label;

@@ -14,6 +14,7 @@
                     <ui:Label text="Players" class="col col--stat" />
                     <ui:Label text="Creeps" class="col col--stat" />
                     <ui:Label text="Towers" class="col col--stat" />
+                    <ui:Label text="Deaths" class="col col--stat" />
                 </ui:VisualElement>
                 <ui:VisualElement name="blue-rows" class="team-table__rows" />
             </ui:VisualElement>
@@ -26,6 +27,7 @@
                     <ui:Label text="Players" class="col col--stat" />
                     <ui:Label text="Creeps" class="col col--stat" />
                     <ui:Label text="Towers" class="col col--stat" />
+                    <ui:Label text="Deaths" class="col col--stat" />
                 </ui:VisualElement>
                 <ui:VisualElement name="red-rows" class="team-table__rows" />
             </ui:VisualElement>

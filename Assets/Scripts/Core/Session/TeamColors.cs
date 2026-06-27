@@ -30,11 +30,23 @@ namespace Spellships.Session
             new Color(0.86f, 0.27f, 0.24f),
         };
 
+        // Display names for each palette slot, parallel to the colour arrays above (e.g. AI ship rows
+        // are labelled "[AI] Orange").
+        private static readonly string[] friendlyNames = { "Turquoise", "Blue", "Navy" };
+        private static readonly string[] enemyNames = { "Yellow", "Orange", "Red" };
+
         /// <summary>The colour for <paramref name="index"/> (0..<see cref="PaletteSize"/>-1) on the team, clamped into range.</summary>
         public static Color ColorFor(Team team, int index)
         {
             Color[] palette = team == Team.Friendly ? friendly : enemy;
             return palette[Mathf.Clamp(index, 0, palette.Length - 1)];
+        }
+
+        /// <summary>The display name for the colour at <paramref name="index"/> on the team (e.g. "Orange"), clamped into range.</summary>
+        public static string NameFor(Team team, int index)
+        {
+            string[] names = team == Team.Friendly ? friendlyNames : enemyNames;
+            return names[Mathf.Clamp(index, 0, names.Length - 1)];
         }
     }
 }

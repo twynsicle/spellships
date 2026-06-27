@@ -38,5 +38,18 @@ namespace Spellships.Tests.EditMode
             Assert.AreEqual(2, s.Creeps);
             Assert.AreEqual(1, s.Towers);
         }
+
+        [Test]
+        public void CompareShipRank_OrdersByShipsThenTowersThenCreeps()
+        {
+            // More enemy ships killed ranks first (sorts before), regardless of towers/creeps.
+            Assert.Less(ScoreTally.CompareShipRank(3, 0, 0, 1, 9, 9), 0);
+            // Tie on ships -> more towers ranks first.
+            Assert.Less(ScoreTally.CompareShipRank(2, 5, 0, 2, 1, 9), 0);
+            // Tie on ships and towers -> more creeps ranks first.
+            Assert.Less(ScoreTally.CompareShipRank(2, 2, 7, 2, 2, 3), 0);
+            // Identical ranks tie.
+            Assert.AreEqual(0, ScoreTally.CompareShipRank(1, 1, 1, 1, 1, 1));
+        }
     }
 }

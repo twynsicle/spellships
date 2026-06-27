@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Spellships.Combat;
 using Spellships.Configs;
 using Spellships.Networking;
+using Spellships.Ship;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -58,6 +59,17 @@ namespace Spellships.Match
         // Seconds the end banner lingers before the server loads Results; guarded so we hand off once.
         private float endCountdown;
         private bool resultsRequested;
+
+        // Dead ships waiting to respawn (server-only); each ticks down config.respawnDelay then respawns
+        // into its seat. Lives on this per-match controller, so it's discarded when the Game scene unloads.
+        private struct PendingRespawn
+        {
+            public Team Team;
+            public int ColorIndex;
+            public float Remaining;
+        }
+
+        private readonly List<PendingRespawn> respawns = new List<PendingRespawn>();
 
         // Static Instance survives "Enter Play Mode" when domain reload is disabled, so clear it as each
         // play session starts (see ChannelFieldAuthority for the same pattern).
@@ -136,16 +148,46 @@ namespace Spellships.Match
 
         private void Update()
         {
-            if (!IsServer || phase.Value != MatchPhase.Ended || resultsRequested)
+            if (!IsServer)
             {
                 return;
             }
 
-            endCountdown -= Time.deltaTime;
-            if (endCountdown <= 0f)
+            if (phase.Value == MatchPhase.InProgress)
             {
-                resultsRequested = true;
-                SessionManager.Instance?.OnMatchEnded(winner.Value);
+                TickRespawns();
+                return;
+            }
+
+            if (phase.Value == MatchPhase.Ended && !resultsRequested)
+            {
+                endCountdown -= Time.deltaTime;
+                if (endCountdown <= 0f)
+                {
+                    resultsRequested = true;
+                    SessionManager.Instance?.OnMatchEnded(winner.Value);
+                }
+            }
+        }
+
+        // Count down each dead ship's respawn timer; when it elapses, ask the session to respawn its
+        // seat. Only runs while the match is InProgress, so a ship that died moments before a base fell
+        // doesn't respawn into the ending match (and the queue is discarded when this scene unloads).
+        private void TickRespawns()
+        {
+            for (int i = respawns.Count - 1; i >= 0; i--)
+            {
+                PendingRespawn pending = respawns[i];
+                pending.Remaining -= Time.deltaTime;
+                if (pending.Remaining <= 0f)
+                {
+                    SessionManager.Instance?.RespawnSeat(pending.Team, pending.ColorIndex);
+                    respawns.RemoveAt(i);
+                }
+                else
+                {
+                    respawns[i] = pending;
+                }
             }
         }
 
@@ -179,7 +221,8 @@ namespace Spellships.Match
             }
         }
 
-        // Every death while the match runs: credit the killer's score, and end the match if a base fell.
+        // Every death while the match runs: credit the killer's score, tally + respawn a dead ship, and
+        // end the match if a base fell.
         private void HandleDeath(Health health, CombatantId killer)
         {
             if (phase.Value != MatchPhase.InProgress)
@@ -195,13 +238,29 @@ namespace Spellships.Match
 
             SessionManager.Instance?.CreditKill(killer, victim.Kind);
 
-            if (victim.Kind == CombatantKind.Structure)
+            if (victim.Kind == CombatantKind.Ship)
+            {
+                HandleShipDeath(victim);
+            }
+            else if (victim.Kind == CombatantKind.Structure)
             {
                 winner.Value = MatchRules.WinnerWhenBaseFalls(victim.Team.Value);
                 phase.Value = MatchPhase.Ended;
                 endCountdown = config.restartDelay;
                 resultsRequested = false;
             }
+        }
+
+        // A ship died: tally the death against its seat's row and queue its respawn.
+        private void HandleShipDeath(Combatant ship)
+        {
+            ShipAgent agent = ship.GetComponent<ShipAgent>();
+            bool isAi = agent != null && agent.IsAi;
+            int colorIndex = agent != null ? agent.ColorIndex : 0;
+            Team team = ship.Team.Value;
+
+            SessionManager.Instance?.CreditShipDeath(team, isAi, ship.OwnerClientId, colorIndex);
+            respawns.Add(new PendingRespawn { Team = team, ColorIndex = colorIndex, Remaining = config.respawnDelay });
         }
     }
 }

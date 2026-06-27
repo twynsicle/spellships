@@ -34,7 +34,8 @@ namespace Spellships.Ship
             }
         }
 
-        private static void SpawnSeat(GameObject shipPrefab, Seat seat, int slot)
+        /// <summary>Server-only: spawn a single seat's ship at the given dense spawn slot (used for respawns).</summary>
+        public static void SpawnSeat(GameObject shipPrefab, Seat seat, int slot)
         {
             PlayerSpawnPoint point = PlayerSpawnPoint.ForTeam(seat.Team);
             Vector3 position;
