@@ -26,12 +26,8 @@ concurrency:
 
 jobs:
   test:
-    name: ${{ matrix.testMode }}
+    name: Tests
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        testMode: [EditMode, PlayMode]
     steps:
       # GitHub-hosted ubuntu runners start with only ~14 GB free on /, which the
       # large GameCI Unity Editor image overflows while unpacking — the run dies at
@@ -58,16 +54,18 @@ jobs:
           mv "$tmp" Packages/manifest.json
           echo "Manifest after strip:" && cat Packages/manifest.json
 
+      # EditMode + PlayMode run in one Editor session (testMode: All) so the
+      # project is imported once and the second mode reuses the warm Library,
+      # instead of a separate job paying the full cold import a second time.
       - name: Cache Library
         uses: actions/cache@v4
         with:
           path: Library
-          key: Library-${{ matrix.testMode }}-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          key: Library-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
           restore-keys: |
-            Library-${{ matrix.testMode }}-
             Library-
 
-      - name: Run ${{ matrix.testMode }} tests
+      - name: Run tests
         uses: game-ci/unity-test-runner@v4
         id: tests
         env:
@@ -76,14 +74,18 @@ jobs:
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           unityVersion: 6000.4.10f1
-          testMode: ${{ matrix.testMode }}
-          artifactsPath: ${{ matrix.testMode }}-artifacts
+          testMode: All
+          artifactsPath: artifacts
           githubToken: ${{ secrets.GITHUB_TOKEN }}
-          checkName: ${{ matrix.testMode }} results
+          checkName: Test results
+          # game-ci hardcodes -enableCodeCoverage, so coverage can't be turned
+          # off here; emptying the options at least skips the unused HTML/badge/
+          # metrics report generation. Nothing in the repo consumes coverage.
+          coverageOptions: ''
 
       - name: Upload results
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Test results (${{ matrix.testMode }})
+          name: Test results
           path: ${{ steps.tests.outputs.artifactsPath }}
