@@ -5,10 +5,9 @@ using UnityEngine;
 namespace Spellships.Networking
 {
     /// <summary>
-    /// Temporary host-only scaffold for stepping the session through Lobby → Game → Results → Lobby
-    /// before the real Lobby and Results UI exist. Lives on the persistent session object so its
-    /// button shows in every scene. Removed once LobbyController and ResultsController drive the
-    /// transitions.
+    /// Temporary host-only scaffold for the parts of the loop that don't have real UI yet: stepping
+    /// Game → Results and Results → Lobby. The Lobby drives its own Start button (see LobbyController),
+    /// so no Lobby control here. Removed once the Results screen lands.
     /// </summary>
     public sealed class SessionDebugControls : MonoBehaviour
     {
@@ -21,17 +20,15 @@ namespace Spellships.Networking
                 return;
             }
 
-            GUILayout.BeginArea(new Rect(12f, 12f, 220f, 90f), GUI.skin.box);
+            if (session.Phase == SessionPhase.Lobby)
+            {
+                return;
+            }
+
+            GUILayout.BeginArea(new Rect(12f, 12f, 220f, 70f), GUI.skin.box);
             GUILayout.Label($"Session: {session.Phase}");
             switch (session.Phase)
             {
-                case SessionPhase.Lobby:
-                    if (GUILayout.Button("Start Game"))
-                    {
-                        session.LoadGame();
-                    }
-
-                    break;
                 case SessionPhase.InGame:
                     if (GUILayout.Button("End → Results"))
                     {

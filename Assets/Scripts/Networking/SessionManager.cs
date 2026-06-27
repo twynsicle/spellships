@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using Spellships.Combat;
 using Spellships.Configs;
 using Spellships.Session;
+using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -9,15 +11,17 @@ using UnityEngine.SceneManagement;
 namespace Spellships.Networking
 {
     /// <summary>
-    /// Persistent, server-authoritative owner of the session. It survives the networked scene
-    /// loads that move everyone through the Lobby → Game → Results loop, so the cross-scene state
-    /// (later: the player roster and match scores) lives here rather than on the per-scene
-    /// <see cref="Spellships.Match.MatchController"/>. Reached through a static <see cref="Instance"/>
-    /// like the other scene-spawned singletons, because objects in the loaded scenes can't
-    /// serialize a reference to a DontDestroyOnLoad object.
+    /// Persistent, server-authoritative owner of the session. It survives the networked scene loads
+    /// that move everyone through the Lobby → Game → Results loop, so the cross-scene state — the
+    /// lobby <see cref="Roster"/> (and later the match scores) — lives here rather than on the
+    /// per-scene <see cref="Spellships.Match.MatchController"/>. Reached through a static
+    /// <see cref="Instance"/> like the other scene-spawned singletons, because objects in the loaded
+    /// scenes can't serialize a reference to a DontDestroyOnLoad object.
     ///
-    /// Authored once in the Bootstrap scene. Only the server drives transitions; the replicated
-    /// <see cref="Phase"/> lets every peer's UI follow along.
+    /// Authored once in the Bootstrap scene. Only the server mutates the roster and drives scene
+    /// transitions; the replicated <see cref="Phase"/> and <see cref="Roster"/> let every peer's UI
+    /// follow along. Players ask to change their own seat via the Request*Rpc methods; the server
+    /// validates them (notably resolving per-team colour uniqueness).
     /// </summary>
     public sealed class SessionManager : NetworkBehaviour
     {
@@ -28,12 +32,20 @@ namespace Spellships.Networking
         private readonly NetworkVariable<SessionPhase> phase =
             new NetworkVariable<SessionPhase>(SessionPhase.Lobby);
 
+        private readonly NetworkList<PlayerSlot> roster = new NetworkList<PlayerSlot>();
+
+        // Reused by the colour-resolution helpers so an RPC doesn't allocate a list each call.
+        private readonly List<int> takenScratch = new List<int>();
+
         // Guards against firing a second LoadScene before the current one finishes (NGO rejects
         // overlapping scene events). Cleared on the server when the load completes.
         private bool loading;
 
         /// <summary>Replicated session phase, readable on every peer.</summary>
         public SessionPhase Phase => phase.Value;
+
+        /// <summary>The lobby roster — one entry per real player (AI fill seats are computed at match start, not stored here).</summary>
+        public NetworkList<PlayerSlot> Roster => roster;
 
         /// <summary>Raised on every peer whenever the replicated phase changes.</summary>
         public event Action PhaseChanged;
@@ -76,25 +88,49 @@ namespace Spellships.Networking
             }
 
             NetworkManager.SceneManager.OnLoadEventCompleted += HandleLoadEventCompleted;
+            NetworkManager.OnClientConnectedCallback += HandleClientConnected;
+            NetworkManager.OnClientDisconnectCallback += HandleClientDisconnected;
+
+            // Seat anyone already connected — notably the host's own client, which may connect
+            // before this in-scene object spawns.
+            foreach (ulong clientId in NetworkManager.ConnectedClientsIds)
+            {
+                AddSlotForClient(clientId);
+            }
         }
 
         public override void OnNetworkDespawn()
         {
             phase.OnValueChanged -= HandlePhaseReplicated;
 
-            if (IsServer && NetworkManager != null && NetworkManager.SceneManager != null)
+            if (!IsServer)
             {
-                NetworkManager.SceneManager.OnLoadEventCompleted -= HandleLoadEventCompleted;
+                return;
+            }
+
+            if (NetworkManager != null)
+            {
+                if (NetworkManager.SceneManager != null)
+                {
+                    NetworkManager.SceneManager.OnLoadEventCompleted -= HandleLoadEventCompleted;
+                }
+
+                NetworkManager.OnClientConnectedCallback -= HandleClientConnected;
+                NetworkManager.OnClientDisconnectCallback -= HandleClientDisconnected;
             }
         }
 
-        private void OnDestroy()
+        public override void OnDestroy()
         {
             if (Instance == this)
             {
                 Instance = null;
             }
+
+            base.OnDestroy();
         }
+
+        // --- Scene flow (server) ---
 
         /// <summary>Server: load the lobby — both the initial entry from Bootstrap and Replay from Results.</summary>
         public void LoadLobby() => Load(SessionPhase.Lobby, config.lobbyScene);
@@ -134,5 +170,187 @@ namespace Spellships.Networking
         {
             PhaseChanged?.Invoke();
         }
+
+        // --- Roster (server) ---
+
+        private void HandleClientConnected(ulong clientId) => AddSlotForClient(clientId);
+
+        private void HandleClientDisconnected(ulong clientId) => RemoveSlotForClient(clientId);
+
+        private void AddSlotForClient(ulong clientId)
+        {
+            if (FindSlotIndex(clientId) >= 0)
+            {
+                return;
+            }
+
+            Team team = RosterMath.SmallerTeam(CountTeam(Team.Friendly), CountTeam(Team.Enemy));
+            int color = FreeColorOnTeam(team, clientId);
+            if (color < 0)
+            {
+                // Chosen team is full; try the other side, then fall back to overlap (>6 players).
+                team = Opposite(team);
+                color = FreeColorOnTeam(team, clientId);
+                if (color < 0)
+                {
+                    color = 0;
+                }
+            }
+
+            roster.Add(new PlayerSlot
+            {
+                ClientId = clientId,
+                DisplayName = config.defaultName,
+                Team = team,
+                ColorIndex = color,
+                IsReady = false,
+                IsAI = false,
+            });
+        }
+
+        private void RemoveSlotForClient(ulong clientId)
+        {
+            int index = FindSlotIndex(clientId);
+            if (index >= 0)
+            {
+                roster.RemoveAt(index);
+            }
+        }
+
+        // --- Per-player change requests (server-validated) ---
+
+        [Rpc(SendTo.Server)]
+        public void RequestNameRpc(FixedString32Bytes name, RpcParams rpcParams = default)
+        {
+            int index = FindSlotIndex(rpcParams.Receive.SenderClientId);
+            if (index < 0)
+            {
+                return;
+            }
+
+            PlayerSlot slot = roster[index];
+            slot.DisplayName = name;
+            roster[index] = slot;
+        }
+
+        [Rpc(SendTo.Server)]
+        public void RequestTeamRpc(Team team, RpcParams rpcParams = default)
+        {
+            ulong sender = rpcParams.Receive.SenderClientId;
+            int index = FindSlotIndex(sender);
+            if (index < 0)
+            {
+                return;
+            }
+
+            PlayerSlot slot = roster[index];
+            if (slot.Team == team)
+            {
+                return;
+            }
+
+            slot.Team = team;
+            // Re-resolve colour against the destination team so the move never collides.
+            slot.ColorIndex = ResolveColorOnTeam(slot.ColorIndex, team, sender);
+            roster[index] = slot;
+        }
+
+        [Rpc(SendTo.Server)]
+        public void RequestColorRpc(int colorIndex, RpcParams rpcParams = default)
+        {
+            ulong sender = rpcParams.Receive.SenderClientId;
+            int index = FindSlotIndex(sender);
+            if (index < 0)
+            {
+                return;
+            }
+
+            PlayerSlot slot = roster[index];
+            slot.ColorIndex = ResolveColorOnTeam(colorIndex, slot.Team, sender);
+            roster[index] = slot;
+        }
+
+        [Rpc(SendTo.Server)]
+        public void RequestReadyRpc(bool ready, RpcParams rpcParams = default)
+        {
+            int index = FindSlotIndex(rpcParams.Receive.SenderClientId);
+            if (index < 0)
+            {
+                return;
+            }
+
+            PlayerSlot slot = roster[index];
+            slot.IsReady = ready;
+            roster[index] = slot;
+        }
+
+        [Rpc(SendTo.Server)]
+        public void StartGameRpc(RpcParams rpcParams = default)
+        {
+            // Host only, and only from the lobby.
+            if (rpcParams.Receive.SenderClientId != NetworkManager.ServerClientId
+                || phase.Value != SessionPhase.Lobby)
+            {
+                return;
+            }
+
+            LoadGame();
+        }
+
+        // --- Roster helpers (server) ---
+
+        private int FindSlotIndex(ulong clientId)
+        {
+            for (int i = 0; i < roster.Count; i++)
+            {
+                if (roster[i].ClientId == clientId)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        private int CountTeam(Team team)
+        {
+            int count = 0;
+            for (int i = 0; i < roster.Count; i++)
+            {
+                if (roster[i].Team == team)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+        private int FreeColorOnTeam(Team team, ulong exceptClientId)
+        {
+            CollectTakenColors(team, exceptClientId);
+            return ColorAssignment.FirstFreeColor(takenScratch, TeamColors.PaletteSize);
+        }
+
+        private int ResolveColorOnTeam(int requested, Team team, ulong exceptClientId)
+        {
+            CollectTakenColors(team, exceptClientId);
+            return ColorAssignment.ResolveUniqueColor(requested, takenScratch, TeamColors.PaletteSize);
+        }
+
+        private void CollectTakenColors(Team team, ulong exceptClientId)
+        {
+            takenScratch.Clear();
+            for (int i = 0; i < roster.Count; i++)
+            {
+                PlayerSlot slot = roster[i];
+                if (slot.Team == team && slot.ClientId != exceptClientId)
+                {
+                    takenScratch.Add(slot.ColorIndex);
+                }
+            }
+        }
+
+        private static Team Opposite(Team team) => team == Team.Friendly ? Team.Enemy : Team.Friendly;
     }
 }

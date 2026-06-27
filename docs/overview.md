@@ -102,6 +102,11 @@ Built on **Netcode for GameObjects** from day one:
   loads (`NetworkManager.SceneManager.LoadScene`, single mode). The NetworkManager and
   `SessionManager` are `DontDestroyOnLoad`, so they persist across loads and each Game
   load is a genuinely fresh match (host = server + local client).
+- **Lobby roster** — the persistent `SessionManager` holds a `NetworkList<PlayerSlot>` (one
+  seat per real player: name, team, colour, ready). Players change their own seat through
+  server RPCs; the server resolves **per-team colour uniqueness** (`ColorAssignment`) so no two
+  teammates share a colour, and the host's Start loads the Game. The roster persists across the
+  loop; the local player's choices also persist across app restarts (`LocalPlayerPrefs`).
 - **Ship movement is owner-authoritative**: the owning client drives its
   Rigidbody locally and replicates via an owner-authoritative
   `ClientNetworkTransform` (zero input lag, no reconciliation).
@@ -128,11 +133,12 @@ Built on **Netcode for GameObjects** from day one:
 ## How to run
 
 - **Solo**: open **`Assets/Scenes/Bootstrap.unity`** and press **Play** — you host
-  automatically and land in the **Lobby**, then enter the **Game**. Once in a match,
-  steer the hull with **WASD** and aim the camera/crosshair with the **mouse** (the
-  cursor is locked for turret-style aiming; press **Esc** to release it in the Editor).
-  Drive toward an outpost to bring enemies into weapon range. (The lobby/results UI and
-  roster-driven ship spawning are being built — see "Not done yet".)
+  automatically and land in the **Lobby**, where you pick a name, a team (Blue/Red), and a
+  unique colour, then press **Start Game**. Once in a match, steer the hull with **WASD** and
+  aim the camera/crosshair with the **mouse** (the cursor is locked for turret-style aiming;
+  press **Esc** to release it in the Editor). Drive toward an outpost to bring enemies into
+  weapon range. (Roster-driven ship spawning and the Results screen are still being built — see
+  "Not done yet".)
 - **Multiplayer**: use the **Multiplayer Play Mode** package to add virtual
   players (the MPPM auto-join branch is still a TODO in `GameBootstrap`).
 - `Attack` is bound in the input asset but intentionally **unused** — auto-attack
@@ -144,8 +150,9 @@ Built on **Netcode for GameObjects** from day one:
 | Script | Role |
 | --- | --- |
 | `Networking/GameBootstrap` | In Bootstrap: starts Host, then hands off to `SessionManager` to load the lobby. |
-| `Networking/SessionManager` | Persistent, server-authoritative session: owns the replicated `SessionPhase` and drives the Lobby → Game → Results loop via NGO networked scene loads; survives them (`DontDestroyOnLoad`). |
-| `Networking/SessionDebugControls` | Temporary host-only on-screen buttons stepping the session through the loop until the real Lobby/Results UI lands. |
+| `Networking/SessionManager` | Persistent, server-authoritative session: owns the replicated `SessionPhase` and the `NetworkList<PlayerSlot>` lobby roster (seat-change RPCs with per-team colour uniqueness), and drives the Lobby → Game → Results loop via NGO networked scene loads; survives them (`DontDestroyOnLoad`). |
+| `Networking/PlayerSlot` | One replicated lobby seat (client id, name, team, colour index, ready, isAI); blittable + `IEquatable` for the roster NetworkList. |
+| `Networking/SessionDebugControls` | Temporary host-only on-screen buttons stepping Game → Results and Results → Lobby until the Results UI lands (the Lobby has its own Start). |
 | `Networking/ClientNetworkTransform` | Owner-authoritative `NetworkTransform` for the ship. |
 | `Ship/ShipInput` | Pure Move-vector → throttle/turn mapping + input reader. |
 | `Ship/ShipMovementController` | Owner-side Rigidbody tank steering; applies keel lateral-grip (`KeelMath`) so the hull tracks its heading instead of skidding; applies the speed-boost multiplier; exposes speed for the HUD. |
@@ -186,6 +193,8 @@ Built on **Netcode for GameObjects** from day one:
 | `UI/RadialCooldown` | Custom `VisualElement` drawing a radial cooldown/effect sweep via `Painter2D`. |
 | `UI/MinimapProjection` | Pure world-XZ → normalized minimap projection over a per-axis rectangle, so the frame matches the map's shape (unit tested). |
 | `UI/MinimapShipMarker` | `Painter2D` minimap marker: a boat that points the ship's heading, plus a camera-angle cone for the local ship. |
+| `UI/LobbyController` | Drives the lobby screen: two team columns from the roster, name/team/colour pickers (taken colours grey out), host-only Start; all changes go through `SessionManager` RPCs. |
+| `UI/LocalPlayerPrefs` | Persists the local player's name/team/colour across app restarts (PlayerPrefs); sent to the server on lobby entry. |
 | `Input/InputSystem_Actions` | Generated input wrapper (lives here so it shares the `Spellships` assembly). |
 | `World/MapLayout` | Authored source of truth: lanes, relief params, bases, turret sites. |
 | `World/ChannelField` / `ChannelFieldMath` | Channel signed-distance field + pure relief/geometry math, incl. `HillElevation` (additive inland Perlin hills) (unit tested). |
@@ -195,6 +204,9 @@ Built on **Netcode for GameObjects** from day one:
 | `Match/MatchPhase` | WaitingForPlayers → InProgress → Ended enum, replicated to every peer for the HUD (Core). |
 | `Match/MatchRules` | Pure win resolution — the team whose base still stands (unit tested, Core). |
 | `Core/Session/SessionPhase` | Lobby → InGame → Results enum, replicated by `SessionManager` (Core). |
+| `Core/Session/TeamColors` | Per-team ship colour palettes (3 each); `ColorFor(team, index)` (Core). |
+| `Core/Session/ColorAssignment` | Pure per-team colour-uniqueness resolution (unit tested, Core). |
+| `Core/Session/RosterMath` | Pure roster maths: AI-fill counts + default-team choice (unit tested, Core). |
 | `Editor/World/TerrainBaker` | Edit-time bake: relief mesh (gentle banks + rolling hills) with a vertex-colour shore + water plane; saves the scene (menu item). |
 | `Editor/World/DecorationScatter` | Edit-time, seeded scatter of Quaternius decoration props (shore palms/clutter + inland trees/rocks) under `WorldDecor`; seated on the relief, clear of water/bases/turrets (menu item). |
 | `Editor/World/MinimapBaker` | Edit-time bake of the top-down **terrain image** for the minimap backdrop (`Spellships/Bake Minimap`): frames to the HUD's map extent and auto-assigns the PNG to `HudController`. Re-run after re-baking terrain. |
@@ -221,7 +233,8 @@ All tuning lives in ScriptableObjects, editable in the Inspector:
 - `UnitConfig` — creep move speed (when it halts to fight is now driven by its weapon's range).
 - `PushbackConfig` — soft push-back start distance, force gain, and max force.
 - `MatchConfig` — match restart delay (seconds the Victory/Defeat banner shows before the next match auto-starts).
-- `SessionConfig` — the scene names for the session loop (lobby / game / results).
+- `SessionConfig` — the session loop's scene names, the default player name, and
+  players-per-team (3; empty seats fill with AI).
 - `MapLayout` — the world's lanes (centerlines + width), relief params (water level,
   channel depth, land height, bank width, rolling-hill height/frequency/inland ramp/offset),
   shore colours, base positions, turret sites, and decoration scatter params (spacing, shore
@@ -249,7 +262,8 @@ foam particle system (the Enemy creep prefab carries a smaller `Wake` too).
 The HUD lives on a `UIDocument` GameObject (with `HudController` + a `PanelSettings`)
 sourcing `Assets/UI/Hud.uxml`. These gameplay objects live in **`Assets/Scenes/Game.unity`**;
 the persistent `NetworkManager` + `Session` (`SessionManager`) live in
-**`Assets/Scenes/Bootstrap.unity`**, with placeholder **Lobby** and **Results** scenes alongside.
+**`Assets/Scenes/Bootstrap.unity`**, with the **Lobby** screen (a `UIDocument` + `LobbyController`,
+`Assets/UI/Lobby.uxml`) and a still-placeholder **Results** scene alongside.
 
 Each combatant's **visible mesh is a Quaternius low-poly model** (CC0, under
 `Assets/Art/Quaternius/`) parented as a `Visual` child — the Ship a pirate galleon
@@ -266,7 +280,7 @@ keeps its gameplay size).
 EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
 `ShipInput`, `HealthMath`, `ShieldMath`, `AbilityTimers`, `ArcMath`, `AimResolver`,
 `MinimapProjection`, `ChannelFieldMath`, `RouteFollowMath`, `PushbackMath`, `KeelMath`,
-`WaterWaves`). Run with
+`WaterWaves`, `MatchRules`, `TeamColors`, `ColorAssignment`, `RosterMath`). Run with
 `/unity-test` (Editor closed) or the in-Editor test runner.
 
 ## Not done yet (needs a human / future work)
@@ -289,11 +303,10 @@ EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
   (off by default → flat fresnel fallback). Bob and wake amplitudes and the radial-burst arc
   (`Ability_Pulse` speed/lifetime/pitch) are first-pass too.
 - Promote ability hotkeys from raw `Keyboard` reads to dedicated input actions.
-- **Lobby / Game / Results loop is mid-build**: the scene flow + persistent
-  `SessionManager` are in (a temporary on-screen button steps it for now), but the
-  **Lobby** and **Results** scenes are still placeholders and **no ships spawn yet** —
-  the roster (names / teams / unique colours), roster-driven spawning + AI fill,
-  per-player scoring, and the Results screen are the remaining steps.
+- **Lobby / Game / Results loop is mid-build**: the scene flow, persistent `SessionManager`,
+  and the **Lobby** (name / team / unique-colour picking, host Start) are in. Remaining:
+  **roster-driven ship spawning + AI fill** (no ships spawn yet), per-player **scoring**, and
+  the **Results** screen (still a placeholder, stepped by a temporary button).
 - Cross-team **player** assignment (the ability damage path is PvP-ready, but all
   players currently spawn Friendly, so ships don't yet damage each other) — handled by
   the lobby roster work above.

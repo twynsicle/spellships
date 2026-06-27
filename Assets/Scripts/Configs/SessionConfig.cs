@@ -15,5 +15,11 @@ namespace Spellships.Configs
         public string lobbyScene = "Lobby";
         public string gameScene = "Game";
         public string resultsScene = "Results";
+
+        [Tooltip("Default display name a player gets on join, before they pick one.")]
+        public string defaultName = "Player";
+
+        [Tooltip("Ships per team in a match; empty seats fill with AI. Matches the colour palette size (3).")]
+        public int playersPerTeam = 3;
     }
 }

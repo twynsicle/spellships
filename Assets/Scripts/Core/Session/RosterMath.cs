@@ -1,0 +1,27 @@
+using Spellships.Combat;
+
+namespace Spellships.Session
+{
+    /// <summary>
+    /// Pure roster maths for seating players and filling empty seats with AI. A match seats
+    /// <c>perTeam</c> ships per team; any seats a team is short are filled with inert AI ships.
+    /// </summary>
+    public static class RosterMath
+    {
+        /// <summary>AI ships needed to bring a team with <paramref name="realOnTeam"/> players up to <paramref name="perTeam"/> (never negative).</summary>
+        public static int AiNeededForTeam(int realOnTeam, int perTeam)
+        {
+            int needed = perTeam - realOnTeam;
+            return needed > 0 ? needed : 0;
+        }
+
+        /// <summary>
+        /// The team a new player should default to: whichever has fewer players, Friendly on a tie so
+        /// the very first player lands on Friendly ("Blue").
+        /// </summary>
+        public static Team SmallerTeam(int friendlyCount, int enemyCount)
+        {
+            return enemyCount < friendlyCount ? Team.Enemy : Team.Friendly;
+        }
+    }
+}
