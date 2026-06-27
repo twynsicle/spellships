@@ -261,6 +261,13 @@ namespace Spellships.Editor
             surface.scriptInteractions = true;
             surface.cpuEvaluateRipples = true;
             surface.timeMultiplier = 0.6f;
+
+            // This is a wide river, not open ocean: keep the swell gentle so heavy ships ride it
+            // rather than getting tossed. HDRP's ocean defaults (windSpeed 30, chaos 0.8) produce
+            // metre-scale waves that hulls visibly clip through, so dial the largest band right down.
+            surface.largeWindSpeed = 10f;
+            surface.largeChaos = 0.5f;
+            surface.largeBand0Multiplier = 0.5f;
         }
 
         private static GameObject FindOrCreate(string name)

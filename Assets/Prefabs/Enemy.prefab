@@ -5171,5 +5171,5 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3a718af1314b4f6488e1bca808f60829, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Spellships::Spellships.Ship.BobOnWater
-  heaveScale: 1
-  tiltScale: 0.5
+  heaveScale: 0.5
+  tiltScale: 0.3
