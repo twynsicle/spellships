@@ -41,6 +41,12 @@ namespace Spellships.Networking
         // overlapping scene events). Cleared on the server when the load completes.
         private bool loading;
 
+        // The content scene (Lobby/Game/Results) currently loaded additively over Bootstrap; it is
+        // unloaded once the next one finishes loading. Bootstrap (NetworkManager + Session) is never
+        // unloaded, so a scene transition can't tear down the persistent objects — a LoadSceneMode.
+        // Single transition does, intermittently, even for DontDestroyOnLoad NetworkObjects.
+        private string currentContentScene;
+
         /// <summary>Replicated session phase, readable on every peer.</summary>
         public SessionPhase Phase => phase.Value;
 
@@ -60,9 +66,9 @@ namespace Spellships.Networking
 
         private void Awake()
         {
-            // One session persists across every scene load. Move it to DontDestroyOnLoad before
-            // networking starts so a LoadSceneMode.Single load can't unload it with the Bootstrap
-            // scene. Drop a stray duplicate (e.g. a reloaded scene that mistakenly carried one).
+            // One session persists for the whole app run; DontDestroyOnLoad keeps it (and its
+            // NetworkObject) alive regardless of which content scene is loaded. Drop a stray
+            // duplicate (e.g. a reloaded scene that mistakenly carried one).
             if (Instance != null && Instance != this)
             {
                 Destroy(gameObject);
@@ -151,8 +157,10 @@ namespace Spellships.Networking
             loading = true;
             phase.Value = next;
 
+            // Additive, not Single: Bootstrap (and the persistent NetworkManager + Session) stays
+            // loaded; the previous content scene is unloaded once this one is up (see below).
             SceneEventProgressStatus status =
-                NetworkManager.SceneManager.LoadScene(sceneName, LoadSceneMode.Single);
+                NetworkManager.SceneManager.LoadScene(sceneName, LoadSceneMode.Additive);
             if (status != SceneEventProgressStatus.Started)
             {
                 loading = false;
@@ -163,6 +171,25 @@ namespace Spellships.Networking
         private void HandleLoadEventCompleted(
             string sceneName, LoadSceneMode mode, List<ulong> completed, List<ulong> timedOut)
         {
+            // Make the freshly loaded content scene active so spawns and lighting default to it.
+            Scene loaded = SceneManager.GetSceneByName(sceneName);
+            if (loaded.IsValid())
+            {
+                SceneManager.SetActiveScene(loaded);
+            }
+
+            // Drop the previous content scene now that the new one is up. This despawns its
+            // NetworkObjects — which is exactly what makes each Game load a fresh match.
+            if (!string.IsNullOrEmpty(currentContentScene) && currentContentScene != sceneName)
+            {
+                Scene previous = SceneManager.GetSceneByName(currentContentScene);
+                if (previous.IsValid() && previous.isLoaded)
+                {
+                    NetworkManager.SceneManager.UnloadScene(previous);
+                }
+            }
+
+            currentContentScene = sceneName;
             loading = false;
         }
 

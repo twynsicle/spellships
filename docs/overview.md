@@ -98,10 +98,12 @@ Built on **Netcode for GameObjects** from day one:
   persistent `NetworkManager` + `SessionManager`; the only scene that auto-hosts),
   **Lobby**, **Game** (world/outposts/turrets/HUD/`Match`), and **Results**.
   `GameBootstrap` starts the host in Bootstrap, then hands off to `SessionManager`,
-  which drives the **Lobby → Game → Results → Lobby** loop via NGO networked scene
-  loads (`NetworkManager.SceneManager.LoadScene`, single mode). The NetworkManager and
-  `SessionManager` are `DontDestroyOnLoad`, so they persist across loads and each Game
-  load is a genuinely fresh match (host = server + local client).
+  which drives the **Lobby → Game → Results → Lobby** loop via NGO networked scene loads:
+  each content scene loads **additively over the persistent Bootstrap scene**, and the
+  previous content scene is then unloaded. Bootstrap (NetworkManager + Session) is never
+  unloaded, so the persistent objects survive every transition (a `LoadSceneMode.Single`
+  load tears them down intermittently, even when `DontDestroyOnLoad`) and each Game load is
+  a genuinely fresh match (host = server + local client).
 - **Lobby roster** — the persistent `SessionManager` holds a `NetworkList<PlayerSlot>` (one
   seat per real player: name, team, colour, ready). Players change their own seat through
   server RPCs; the server resolves **per-team colour uniqueness** (`ColorAssignment`) so no two
