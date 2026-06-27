@@ -362,7 +362,7 @@ namespace Spellships.Ship
             GameObject shell = Instantiate(cfg.projectilePrefab, origin, Quaternion.identity);
             shell.GetComponent<NetworkObject>().Spawn();
             shell.GetComponent<ArtilleryProjectile>().Initialize(
-                velocity, combatant.Team.Value, cfg.aoeRadius, cfg.aoeDamage, aimPoint.y);
+                velocity, combatant.Team.Value, combatant.CombatantId, cfg.aoeRadius, cfg.aoeDamage, aimPoint.y);
         }
 
         private void FireRadialBurst(AbilityConfig cfg)
@@ -390,7 +390,7 @@ namespace Spellships.Ship
                 // Splash plane is the water surface (y=0) — the same plane ability aim assumes.
                 pellet.GetComponent<Projectile>().Initialize(
                     direction, cfg.projectileSpeed, cfg.damage, cfg.projectileLifetime,
-                    combatant.Team.Value, passThroughTurrets: false, useGravity: true, splashPlaneY: 0f);
+                    combatant.Team.Value, combatant.CombatantId, passThroughTurrets: false, useGravity: true, splashPlaneY: 0f);
             }
         }
 

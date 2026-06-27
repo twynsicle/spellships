@@ -157,9 +157,9 @@ Built on **Netcode for GameObjects** from day one:
 | Script | Role |
 | --- | --- |
 | `Networking/GameBootstrap` | In Bootstrap: the main editor (and a build) starts Host then hands off to `SessionManager` to load the lobby; extra Multiplayer-Play-Mode instances start as clients and connect to it (`CurrentPlayer.IsMainEditor`). |
-| `Networking/SessionManager` | Persistent, server-authoritative session: owns the replicated `SessionPhase` and the `NetworkList<PlayerSlot>` lobby roster (seat-change RPCs with per-team colour uniqueness), and drives the Lobby → Game → Results loop via NGO networked scene loads; survives them (`DontDestroyOnLoad`). |
+| `Networking/SessionManager` | Persistent, server-authoritative session: owns the replicated `SessionPhase`, the `NetworkList<PlayerSlot>` lobby roster (seat-change RPCs with per-team colour uniqueness), and the `NetworkList<PlayerScoreEntry>` match scores (`CreditKill` per death, reset each Game load); drives the Lobby → Game → Results loop via NGO networked scene loads and survives them (`DontDestroyOnLoad`). Host `StartGameRpc` / `RequestReplayRpc` step the loop. |
 | `Networking/PlayerSlot` | One replicated lobby seat (client id, name, team, colour index, ready, isAI); blittable + `IEquatable` for the roster NetworkList. |
-| `Networking/SessionDebugControls` | Temporary host-only on-screen buttons stepping Game → Results and Results → Lobby until the Results UI lands (the Lobby has its own Start). |
+| `Networking/PlayerScoreEntry` | One replicated per-player match score (client id, players/creeps/towers destroyed); blittable + `IEquatable` for the scores NetworkList. |
 | `Networking/ClientNetworkTransform` | Owner-authoritative `NetworkTransform` for the ship. |
 | `Ship/ShipInput` | Pure Move-vector → throttle/turn mapping + input reader. |
 | `Ship/ShipMovementController` | Owner-side Rigidbody tank steering; applies keel lateral-grip (`KeelMath`) so the hull tracks its heading instead of skidding; applies the speed-boost multiplier; exposes speed for the HUD. |
@@ -179,7 +179,7 @@ Built on **Netcode for GameObjects** from day one:
 | `Combat/Combatant` | Single team identity + `CombatantKind` (ship/unit/structure[outpost]/turret) for anything damageable; registers with `CombatantRegistry`. |
 | `Combat/CombatantRegistry` | List of live combatants on every peer (server scans it for targeting, clients for the minimap); an instance **owned by `MatchController`** (reached via `MatchController.Combatants`), so its lifetime is the match's rather than static. |
 | `Combat/DamageResolver` | Shared server hit/AoE resolution: damages any opposing-team `Combatant`. |
-| `Combat/Health` | Networked health; server-only damage (+ shield multiplier). Raises `OnDied`, then despawns unless `despawnOnDeath` is off — bases keep it off so the match can `ResetToFull` them on rematch. |
+| `Combat/Health` | Networked health; server-only damage (+ shield multiplier). `TakeDamage`/`OnDied` carry the attacking `CombatantId` for kill attribution. Despawns on death unless `despawnOnDeath` is off — bases keep it off so a fallen base lingers as a husk through the end banner. |
 | `Combat/HealthMath` | Pure clamp/death helper (unit tested). |
 | `Combat/ShieldMath` | Pure damage-mitigation helper (unit tested). |
 | `Combat/AbilityTimers` | Pure Ready/Active/Cooling slot timer; blittable for replication (unit tested). |
@@ -202,12 +202,13 @@ Built on **Netcode for GameObjects** from day one:
 | `UI/MinimapShipMarker` | `Painter2D` minimap marker: a boat that points the ship's heading, plus a camera-angle cone for the local ship. |
 | `UI/LobbyController` | Drives the lobby screen: two team columns from the roster, name/team/colour pickers (taken colours and full teams grey out), host-only Start; all changes go through `SessionManager` RPCs. |
 | `UI/LocalPlayerPrefs` | Persists the local player's name/team/colour across app restarts (PlayerPrefs); sent to the server on lobby entry. |
+| `UI/ResultsController` | Drives the Results screen: per-team score columns (player rows + totals) from the replicated `Scores`/`Roster`, a winner title, and a host-only Replay → lobby. |
 | `Input/InputSystem_Actions` | Generated input wrapper (lives here so it shares the `Spellships` assembly). |
 | `World/MapLayout` | Authored source of truth: lanes, relief params, bases, turret sites. |
 | `World/ChannelField` / `ChannelFieldMath` | Channel signed-distance field + pure relief/geometry math, incl. `HillElevation` (additive inland Perlin hills) (unit tested). |
 | `World/ChannelFieldAuthority` | Scene holder that builds the `ChannelField` and exposes it to ships. |
 | `World/TurretPlacer` | Server-spawns turrets from `MapLayout` on server start. |
-| `Match/MatchController` | Server-authoritative match lifecycle and the session-scoped owner of `CombatantRegistry`. Scene NetworkObject with a static `Instance` (like `ChannelFieldAuthority`); replicates `MatchPhase` + the winning `Team`. Ends the match when a base (outpost) falls via `Health.OnDied`, then after `MatchConfig.restartDelay` auto-restarts: revives the bases, clears the creeps. Gates `OutpostSpawner` to `InProgress`. |
+| `Match/MatchController` | Server-authoritative match lifecycle and the session-scoped owner of `CombatantRegistry`. Scene NetworkObject with a static `Instance` (like `ChannelFieldAuthority`); replicates `MatchPhase` + the winning `Team`. Reports every combatant death to `SessionManager.CreditKill` (attributed via `CombatantId`); when a base (outpost) falls the other team wins and, after `MatchConfig.restartDelay` (the end-banner duration), hands off to `SessionManager` to load Results — no in-place restart. Gates `OutpostSpawner` to `InProgress`. |
 | `Match/MatchPhase` | WaitingForPlayers → InProgress → Ended enum, replicated to every peer for the HUD (Core). |
 | `Match/MatchRules` | Pure win resolution — the team whose base still stands (unit tested, Core). |
 | `Core/Session/SessionPhase` | Lobby → InGame → Results enum, replicated by `SessionManager` (Core). |
@@ -216,6 +217,9 @@ Built on **Netcode for GameObjects** from day one:
 | `Core/Session/RosterMath` | Pure roster maths: AI-fill counts, default-team choice, and team-capacity check (unit tested, Core). |
 | `Core/Session/PlayerName` | Pure display-name validation: trim, length cap, reject blank (unit tested, Core). |
 | `Core/Session/SeatPlanner` | Pure match seating: roster → per-team seats, real players first then inert AI fill, colours unique (unit tested, Core). |
+| `Core/Session/ScoreTally` | Pure scoring rules: which column a kill counts toward + a per-player tally (unit tested, Core). |
+| `Core/Combat/CombatantKind` | Ship/Unit/Structure/Turret enum (drives targeting, the unit cap, minimap, scoring) (Core). |
+| `Core/Combat/CombatantId` | Blittable kill-attribution id (a real player by client id, or None); threaded through the damage chain (Core). |
 | `Editor/World/TerrainBaker` | Edit-time bake: relief mesh (gentle banks + rolling hills) with a vertex-colour shore + water plane; saves the scene (menu item). |
 | `Editor/World/DecorationScatter` | Edit-time, seeded scatter of Quaternius decoration props (shore palms/clutter + inland trees/rocks) under `WorldDecor`; seated on the relief, clear of water/bases/turrets (menu item). |
 | `Editor/World/MinimapBaker` | Edit-time bake of the top-down **terrain image** for the minimap backdrop (`Spellships/Bake Minimap`): frames to the HUD's map extent and auto-assigns the PNG to `HudController`. Re-run after re-baking terrain. |
@@ -260,8 +264,8 @@ All tuning lives in ScriptableObjects, editable in the Inspector:
 prefabs. **Every combatant carries a `Combatant` + `Health`**: the Ship (kind `Ship`,
 + `AbilityController` + `ChannelPushback`), the Enemy (kind `Unit`, + `WeaponController`
 + `RouteFollower`), the Turret (kind `Turret`, + `WeaponController`), and the Outpost
-(kind `Structure`, with `Health.despawnOnDeath` off so a destroyed base survives for the
-rematch). The two outposts are placed in the scene (`Outpost_Friendly` bottom,
+(kind `Structure`, with `Health.despawnOnDeath` off so a destroyed base lingers as a husk
+through the end banner). The two outposts are placed in the scene (`Outpost_Friendly` bottom,
 `Outpost_Enemy` top), repositioned to the lane mouths and given the `MapLayout` so they
 spawn onto lanes; a `WorldRoot` object carries `ChannelFieldAuthority` + `TurretPlacer` +
 `ImpactVfxPool` (the local impact-VFX pools, fed the `WaterSplash` and `WoodHit` ParticleSystem
@@ -312,12 +316,12 @@ EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
   (off by default → flat fresnel fallback). Bob and wake amplitudes and the radial-burst arc
   (`Ability_Pulse` speed/lifetime/pitch) are first-pass too.
 - Promote ability hotkeys from raw `Keyboard` reads to dedicated input actions.
-- **Lobby / Game / Results loop is mid-build**: scene flow, persistent `SessionManager`, the
-  **Lobby** (name / team / unique-colour picking, host Start), **roster-driven ship spawning
-  + AI fill**, per-ship **colour**, and a **team-aware HUD** are in (ships spawn on their roster
-  team wearing their own colour; the Victory/Defeat banner reflects the local player's team, and the
-  minimap shows true ship colours rotated so each player attacks upward). Remaining: per-player
-  **scoring** and the **Results** screen (still a placeholder, stepped by a temporary button).
+- **Lobby → Game → Results loop is functional end-to-end** (lobby pick + host Start →
+  roster-driven spawn with inert AI fill → kills scored by player → base falls → Results with
+  per-team / per-player players-creeps-towers → host Replay → lobby; MPPM-testable). Remaining is
+  polish: lobby/results **visual design**, real **AI behaviour** (fill ships are inert), handling
+  **>6 players** (spectators), and the per-ship colour reads muddy on the single-atlas hull (a
+  dedicated accent surface would be cleaner).
 - Game-feel tuning of the new world: push-back force curve (`PushbackConfig`), creep
   speed / lane pacing (`UnitConfig`), turret range/damage balance, base ergonomics
   (spawn harbour, ship fan direction), and exact lane shapes/scale (`MapLayout`).

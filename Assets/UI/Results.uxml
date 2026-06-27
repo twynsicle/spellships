@@ -1,0 +1,25 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <ui:VisualElement name="results" class="results">
+        <Style src="Results.uss" />
+
+        <ui:Label name="title" text="Results" class="results__title" />
+
+        <!-- Per-team score columns; rows are built in ResultsController from the replicated scores -->
+        <ui:VisualElement name="columns" class="columns">
+            <ui:VisualElement class="team-col team-col--blue">
+                <ui:Label text="BLUE" class="team-col__header" />
+                <ui:VisualElement name="blue-list" class="team-col__list" />
+                <ui:Label name="blue-total" text="" class="team-col__total" />
+            </ui:VisualElement>
+            <ui:VisualElement class="team-col team-col--red">
+                <ui:Label text="RED" class="team-col__header" />
+                <ui:VisualElement name="red-list" class="team-col__list" />
+                <ui:Label name="red-total" text="" class="team-col__total" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:VisualElement name="controls" class="controls">
+            <ui:Button name="replay" text="Replay" class="btn btn--start" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

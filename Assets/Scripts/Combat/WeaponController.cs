@@ -105,7 +105,7 @@ namespace Spellships.Combat
             projectile.GetComponent<NetworkObject>().Spawn();
             projectile.GetComponent<Projectile>().Initialize(
                 direction, config.projectileSpeed, config.damage, config.projectileLifetime,
-                combatant.Team.Value, !config.targetTurrets);
+                combatant.Team.Value, combatant.CombatantId, !config.targetTurrets);
         }
     }
 }

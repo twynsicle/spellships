@@ -5,21 +5,6 @@ using UnityEngine;
 namespace Spellships.Combat
 {
     /// <summary>
-    /// How a combatant participates in the battle. Drives minimap blip styling, the
-    /// outpost's per-team unit cap (which counts only <see cref="Unit"/>s), and target
-    /// selection — creeps deliberately skip <see cref="Turret"/>s, so a tower is its own
-    /// kind, distinct from the outpost <see cref="Structure"/>. Append-only: the values
-    /// are serialized by index on prefabs/scene objects.
-    /// </summary>
-    public enum CombatantKind
-    {
-        Ship,
-        Unit,
-        Structure,
-        Turret
-    }
-
-    /// <summary>
     /// The single source of team identity for anything that can fight or be damaged
     /// — player ships, AD units, and outposts. One component answers "what side is
     /// this on?" for targeting, damage resolution (<see cref="DamageResolver"/>), and
@@ -44,6 +29,13 @@ namespace Spellships.Combat
 
         /// <summary>What kind of combatant this is (ship/unit/structure).</summary>
         public CombatantKind Kind => kind;
+
+        /// <summary>
+        /// Who to credit for kills this combatant deals: set by the spawner on the server for player
+        /// ships, left <see cref="CombatantId.None"/> for creeps, turrets, and inert AI. Threaded into
+        /// the projectiles it fires so a kill is attributed by value, never via a live reference.
+        /// </summary>
+        public CombatantId CombatantId { get; set; } = CombatantId.None;
 
         /// <summary>The health this combatant's damage lands on (cached in Awake).</summary>
         public Health Health { get; private set; }

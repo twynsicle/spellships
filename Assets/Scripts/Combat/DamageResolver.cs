@@ -20,7 +20,7 @@ namespace Spellships.Combat
         /// single-hit projectile; returns false for allies and non-combatants so
         /// they pass through.
         /// </summary>
-        public static bool TryDamage(Collider hit, Team firedBy, float amount)
+        public static bool TryDamage(Collider hit, Team firedBy, float amount, CombatantId attacker)
         {
             // GetComponentInParent returns a Combatant (a UnityEngine.Object), so
             // the == null check uses the overloaded fake-null — destroyed objects
@@ -33,7 +33,7 @@ namespace Spellships.Combat
 
             if (combatant.Health != null)
             {
-                combatant.Health.TakeDamage(amount);
+                combatant.Health.TakeDamage(amount, attacker);
             }
 
             return true;
@@ -51,7 +51,7 @@ namespace Spellships.Combat
         /// the sphere at <paramref name="center"/>, each hit once. Returns the number
         /// of combatants damaged. Used by the artillery blast and any future AoE.
         /// </summary>
-        public static int ApplyAreaDamage(Vector3 center, float radius, Team firedBy, float amount)
+        public static int ApplyAreaDamage(Vector3 center, float radius, Team firedBy, float amount, CombatantId attacker)
         {
             int overlaps = Physics.OverlapSphereNonAlloc(center, radius, overlapBuffer);
             blastHits.Clear();
@@ -67,7 +67,7 @@ namespace Spellships.Combat
 
                 if (combatant.Health != null)
                 {
-                    combatant.Health.TakeDamage(amount);
+                    combatant.Health.TakeDamage(amount, attacker);
                 }
 
                 damaged++;

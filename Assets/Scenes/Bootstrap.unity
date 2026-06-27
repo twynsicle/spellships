@@ -249,7 +249,6 @@ GameObject:
   - component: {fileID: 457314557}
   - component: {fileID: 457314556}
   - component: {fileID: 457314555}
-  - component: {fileID: 457314554}
   m_Layer: 0
   m_Name: Session
   m_TagString: Untagged
@@ -257,18 +256,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &457314554
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 457314553}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7737674527e705449a4877febbf11349, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Spellships::Spellships.Networking.SessionDebugControls
 --- !u!114 &457314555
 MonoBehaviour:
   m_ObjectHideFlags: 0

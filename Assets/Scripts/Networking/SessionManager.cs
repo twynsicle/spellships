@@ -14,7 +14,7 @@ namespace Spellships.Networking
     /// <summary>
     /// Persistent, server-authoritative owner of the session. It survives the networked scene loads
     /// that move everyone through the Lobby → Game → Results loop, so the cross-scene state — the
-    /// lobby <see cref="Roster"/> (and later the match scores) — lives here rather than on the
+    /// lobby <see cref="Roster"/> and the match <see cref="Scores"/> — live here rather than on the
     /// per-scene <see cref="Spellships.Match.MatchController"/>. Reached through a static
     /// <see cref="Instance"/> like the other scene-spawned singletons, because objects in the loaded
     /// scenes can't serialize a reference to a DontDestroyOnLoad object.
@@ -38,6 +38,13 @@ namespace Spellships.Networking
 
         private readonly NetworkList<PlayerSlot> roster = new NetworkList<PlayerSlot>();
 
+        // One score row per real player; cleared and re-seeded from the roster on each Game load.
+        private readonly NetworkList<PlayerScoreEntry> scores = new NetworkList<PlayerScoreEntry>();
+
+        // The team that won the match just played; read by the Results screen (the per-Game
+        // MatchController is already gone by the time Results loads).
+        private readonly NetworkVariable<Team> matchWinner = new NetworkVariable<Team>();
+
         // Reused by the colour-resolution helpers so an RPC doesn't allocate a list each call.
         private readonly List<int> takenScratch = new List<int>();
 
@@ -56,6 +63,12 @@ namespace Spellships.Networking
 
         /// <summary>The lobby roster — one entry per real player (AI fill seats are computed at match start, not stored here).</summary>
         public NetworkList<PlayerSlot> Roster => roster;
+
+        /// <summary>Per-player match scores (players/creeps/towers destroyed); one row per real player.</summary>
+        public NetworkList<PlayerScoreEntry> Scores => scores;
+
+        /// <summary>The team that won the match just played, for the Results screen.</summary>
+        public Team MatchWinner => matchWinner.Value;
 
         /// <summary>Raised on every peer whenever the replicated phase changes.</summary>
         public event Action PhaseChanged;
@@ -219,6 +232,8 @@ namespace Spellships.Networking
                 return;
             }
 
+            ResetScores();
+
             List<RosterEntry> realPlayers = new List<RosterEntry>(roster.Count);
             for (int i = 0; i < roster.Count; i++)
             {
@@ -228,6 +243,64 @@ namespace Spellships.Networking
 
             List<Seat> seats = SeatPlanner.Plan(realPlayers, config.playersPerTeam);
             ShipSpawnService.SpawnSeats(shipPrefab, seats);
+        }
+
+        // --- Scoring (server) ---
+
+        // A fresh, zeroed score row per real player; called as each Game scene loads.
+        private void ResetScores()
+        {
+            scores.Clear();
+            for (int i = 0; i < roster.Count; i++)
+            {
+                scores.Add(new PlayerScoreEntry { ClientId = roster[i].ClientId });
+            }
+        }
+
+        /// <summary>
+        /// Server: credit a kill to the player who dealt it. Creeps/turrets/AI pass an invalid
+        /// <see cref="CombatantId"/> and so credit nobody; a fallen base scores nothing (it's the win).
+        /// </summary>
+        public void CreditKill(CombatantId killer, CombatantKind victimKind)
+        {
+            if (!IsServer || !killer.IsValid)
+            {
+                return;
+            }
+
+            KillCategory category = ScoreTally.Categorize(victimKind);
+            if (category == KillCategory.None)
+            {
+                return;
+            }
+
+            for (int i = 0; i < scores.Count; i++)
+            {
+                PlayerScoreEntry entry = scores[i];
+                if (entry.ClientId != killer.ClientId)
+                {
+                    continue;
+                }
+
+                PlayerScore updated = new PlayerScore(entry.Players, entry.Creeps, entry.Towers).Add(category);
+                entry.Players = updated.Players;
+                entry.Creeps = updated.Creeps;
+                entry.Towers = updated.Towers;
+                scores[i] = entry;
+                return;
+            }
+        }
+
+        /// <summary>Server: the per-Game match controller calls this when a match ends, to show Results.</summary>
+        public void OnMatchEnded(Team winner)
+        {
+            if (!IsServer)
+            {
+                return;
+            }
+
+            matchWinner.Value = winner;
+            LoadResults();
         }
 
         // --- Roster (server) ---
@@ -374,6 +447,19 @@ namespace Spellships.Networking
             }
 
             LoadGame();
+        }
+
+        [Rpc(SendTo.Server)]
+        public void RequestReplayRpc(RpcParams rpcParams = default)
+        {
+            // Host only, and only from the Results screen → back to the lobby (roster kept).
+            if (rpcParams.Receive.SenderClientId != NetworkManager.ServerClientId
+                || phase.Value != SessionPhase.Results)
+            {
+                return;
+            }
+
+            LoadLobby();
         }
 
         // --- Roster helpers (server) ---

@@ -20,6 +20,7 @@ namespace Spellships.Combat
 
         private Rigidbody body;
         private Team firedBy;
+        private CombatantId attacker;
         private float aoeRadius;
         private float aoeDamage;
         private float groundY;
@@ -35,9 +36,10 @@ namespace Spellships.Combat
         }
 
         /// <summary>Server-only. Launches the shell on its arc. Call after Spawn().</summary>
-        public void Initialize(Vector3 velocity, Team team, float blastRadius, float blastDamage, float groundLevel)
+        public void Initialize(Vector3 velocity, Team team, CombatantId firedByCombatant, float blastRadius, float blastDamage, float groundLevel)
         {
             firedBy = team;
+            attacker = firedByCombatant;
             aoeRadius = blastRadius;
             aoeDamage = blastDamage;
             groundY = groundLevel;
@@ -98,7 +100,7 @@ namespace Spellships.Combat
         private void Detonate()
         {
             detonated = true;
-            DamageResolver.ApplyAreaDamage(transform.position, aoeRadius, firedBy, aoeDamage);
+            DamageResolver.ApplyAreaDamage(transform.position, aoeRadius, firedBy, aoeDamage, attacker);
 
             if (NetworkObject.IsSpawned)
             {
