@@ -10896,12 +10896,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Spellships::Spellships.Ship.ShipWakeDecal
   wakeMaterial: {fileID: 2100000, guid: 2288f389ebaf2f646ada5f51e12fccfd, type: 2}
-  speedForMax: 6
+  speedForMax: 20
   minSpeed: 0.4
   regionSize: {x: 7, y: 16}
   sternOffset: 2
-  maxAmplitude: 0.15
-  maxFoam: 1
+  maxAmplitude: 0
+  maxFoam: 10
 --- !u!4 &756985535
 Transform:
   m_ObjectHideFlags: 0
@@ -14375,12 +14375,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Spellships::Spellships.Ship.ShipWakeDecal
   wakeMaterial: {fileID: 2100000, guid: 2288f389ebaf2f646ada5f51e12fccfd, type: 2}
-  speedForMax: 6
+  speedForMax: 20
   minSpeed: 0.4
   regionSize: {x: 7, y: 16}
   sternOffset: 2
-  maxAmplitude: 0.15
-  maxFoam: 1
+  maxAmplitude: 0
+  maxFoam: 10
 --- !u!1001 &916490973
 PrefabInstance:
   m_ObjectHideFlags: 0

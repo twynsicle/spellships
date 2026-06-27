@@ -195,7 +195,7 @@ Built on **Netcode for GameObjects** from day one:
 | `Ship/PushbackMath` | Pure push-back force curve (unit tested). |
 | `Ship/KeelMath` | Pure keel/lateral-grip velocity model — frame-rate-independently bleeds sideways skid so the hull tracks its heading (unit tested). |
 | `Ship/BobOnWater` | Visual-only buoyancy on the ship's `Visual` child (on both the Ship and Enemy prefabs): heave + pitch/roll sampled from the HDRP water surface via `WaterProbe` at the ship's position so the bob rides the swell the player sees; never touches physics or replication. Tuned for heavy hulls on a gentle river (heave 0.5, tilt 0.3). |
-| `Ship/ShipWakeDecal` | Ship wake as an HDRP **Water Decal** (foam + a small carving **deformation**) projected onto the surface, centred near the hull and trailing, strength scaled by speed; reads its own transform delta so it works on owner and remote peers; no networking. On **both** the Ship and Enemy prefabs (the old particle `ShipWake` is retired). Footprint 7×16, `maxAmplitude` 0.15 (the carving/weight lever — 0 = foam-only; keep small, a deep depression renders as a black trench). Foam is dwell-based so it thins at high speed; the deformation provides the always-visible at-hull disturbance. |
+| `Ship/ShipWakeDecal` | Ship wake as an HDRP **Water Decal** (foam-only) projected onto the surface, centred near the hull and trailing, strength scaled by speed; reads its own transform delta so it works on owner and remote peers; no networking. On **both** the Ship and Enemy prefabs (the old particle `ShipWake` is retired). Footprint 7×16; `maxFoam` 10 (over-drives the foam dimmers) and `speedForMax` 20 (foam ramps with speed, countering the dwell-thinning). `maxAmplitude` defaults 0 — deformation carving is wired but off because it flickered at every amplitude. |
 | `World/WaterProbe` | Single access point for water height/normal: wraps HDRP's synchronous CPU query `WaterSurface.ProjectPointOnWaterSurface` (`SampleHeight`/`SampleDisplacement`/finite-difference `SampleNormal`) with a flat fallback; domain-reload-safe statics. Read by `BobOnWater`, `ShipWake`, and `ImpactVfxPool` (fallback path unit tested). |
 | `World/SandboxMover` | Look-dev only: drives a transform around a flat circular loop at constant speed so wake/bob/water feel can be evaluated in the `Sandbox` scene without the netcode match flow. Never spawned in the shipping game. |
 | `Ship/AbilityController` | Server-auth special abilities (keys 1-4) + slot-0 mirror; replicated per-slot timers; data-driven executors. |
@@ -339,15 +339,14 @@ EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
   water spurt + brown wood splinters) are in and fully local; the ParticleSystem looks are
   first-pass — rebuild via `Spellships/Setup/Build Impact VFX` and tune the prefabs. No SFX yet.
 - **Water** is now HDRP's built-in **Water System** (`WorldWater` `WaterSurface`), not a custom
-  shader. Appearance (colour/scattering/foam), the gentle-river swell/bob, and the wake (foam +
-  carving deformation) are tuned-to-taste first-pass values — iterate in the `Sandbox` scene.
-  Outstanding water work: **shoreline foam** where water meets land (HDRP's water only does
-  wind-driven whitecaps — needs a foam mask from the terrain SDF or a coastline foam-generator
-  decal); the wake **foam thins at high speed** (HDRP foam is dwell-based; the carving deformation
-  compensates at the hull, but the foam trail could be strengthened); **both ships now spawn a water
-  decal** so watch the HDRP water-decal atlas budget with many creeps; and the channels render as a
-  **flat ocean** rather than **flowing rivers** (a current/flow map from the lane polylines is a
-  later upgrade).
+  shader. Appearance (colour/scattering/foam), the gentle-river swell/bob, and the foam-only wake
+  are tuned-to-taste first-pass values — iterate in the `Sandbox` scene. Outstanding water work:
+  **shoreline foam** where water meets land (HDRP's water only does wind-driven whitecaps — needs a
+  foam mask from the terrain SDF or a coastline foam-generator decal); the wake is **foam-only**
+  (deformation carving flickered at every amplitude, so it's off — revisit if the flicker can be
+  solved); **both ships now spawn a water decal** so watch the HDRP water-decal atlas budget with
+  many creeps; and the channels render as a **flat ocean** rather than **flowing rivers** (a
+  current/flow map from the lane polylines is a later upgrade).
 - **URP→HDRP migration is complete**: the URP package is removed and post-processing
   (tonemapping/bloom/vignette) runs as HDRP volume overrides. Remaining HDRP polish: Lobby/Results
   scene lighting (their placeholder suns are intensity-1 and no longer cast shadows).

@@ -20,7 +20,7 @@ namespace Spellships.Ship
         [SerializeField] private Material wakeMaterial;
 
         [Tooltip("Speed (units/s) at which the wake reaches full strength.")]
-        [SerializeField] private float speedForMax = 6f;
+        [SerializeField] private float speedForMax = 20f;
 
         [Tooltip("Below this speed the wake fades out entirely.")]
         [SerializeField] private float minSpeed = 0.4f;
@@ -31,11 +31,11 @@ namespace Spellships.Ship
         [Tooltip("How far behind the hull centre the wake patch sits. Small so the deformation carves under the hull, not just trailing.")]
         [SerializeField] private float sternOffset = 2f;
 
-        [Tooltip("Peak surface deformation the wake carves at full speed. The carving/weight; 0 = foam-only. Keep small — a deep depression renders as a black trench.")]
-        [SerializeField] private float maxAmplitude = 0.15f;
+        [Tooltip("Peak surface deformation the wake carves at full speed. Default 0 (foam-only): the deformation flickered at every amplitude, so the wake reads as foam alone. Raise to re-introduce carving if the flicker can be solved.")]
+        [SerializeField] private float maxAmplitude;
 
-        [Tooltip("Peak foam strength at full speed.")]
-        [SerializeField] private float maxFoam = 1f;
+        [Tooltip("Peak foam strength at full speed (the WaterDecal foam dimmers; >1 over-drives the foam).")]
+        [SerializeField] private float maxFoam = 10f;
 
         private WaterDecal decal;
         private Transform decalTransform;
