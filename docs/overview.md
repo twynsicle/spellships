@@ -23,9 +23,9 @@ sync with the code (see the sync rule in `CLAUDE.md`).
   ADs **red** (`Team` enum, replicated per unit). **One outpost per team** is an
   assumed invariant: `OutpostSpawner` enforces its `maxAliveEnemies` cap by counting
   live units *per team* from `CombatantRegistry`, so two same-team outposts share one cap.
-- Players spawn next to the friendly outpost (`PlayerSpawnPoint` marker +
-  `ShipSpawnPlacer`), fanned out by a compact server-assigned spawn slot so
-  placement stays dense across reconnects (raw NGO client ids don't).
+- The server spawns the whole roster on Game load (`SeatPlanner` → `ShipSpawnService`):
+  one ship per seat at that team's `PlayerSpawnPoint` marker, empty seats filled with inert
+  AI. A seat's index within its team is its dense spawn slot (never the raw NGO client id).
 - A ship **weapon** that auto-targets the nearest **opposing-team** combatant in
   range and fires projectiles on a cooldown; projectiles pass through allies.
 - **Four special abilities** on keys **1-4** (HUD slots 1-4; slot 0 is the
@@ -169,9 +169,9 @@ Built on **Netcode for GameObjects** from day one:
 | `Ship/ShipWake` | Drives a foam-wake particle trail from the hull's actual world-space speed (reads its own transform delta, so it works on owner and remote peers); pins the foam to the water surface so it never floats up with an elevated hull root; on the player ship and the creeps; no networking or physics. |
 | `World/WaterWaves` | Pure shared water surface — a sum of directional sine waves giving height + normal at any world XZ/time. Mirrored in the `Spellships/Water` shader (shimmer + crest foam) and read by `BobOnWater` so the bob and the visible water agree (unit tested). |
 | `Ship/AbilityController` | Server-auth special abilities (keys 1-4) + slot-0 mirror; replicated per-slot timers; data-driven executors. |
-| `Ship/PlayerSpawnPoint` | Scene marker for where player ships start. |
-| `Ship/ShipSpawnPlacer` | Moves the owner's ship to the spawn point on spawn, fanned out by its server-assigned slot. |
-| `Ship/SpawnSlotAllocator` | Server-side pool of compact, reusable spawn slots (NGO client ids aren't dense). |
+| `Ship/PlayerSpawnPoint` | Per-team scene marker for where a team's ships start; looked up by team (`ForTeam`), fans ships out by spawn slot. |
+| `Ship/ShipAgent` | Per-ship identity (replicated colour index + AI flag, staged before spawn); makes an AI ship inert (weapon / abilities / pushback off). |
+| `Ship/ShipSpawnService` | Server-only: turns a `SeatPlanner` plan into spawned ships, placed server-side and owned by the seat's player (or server-owned for AI). |
 | `CameraRig/ShipAimCamera` | Mouse-aimed third-person turret camera; orbits the ship independent of its heading, crosshair drives ability aim. |
 | `CameraRig/LocalCameraRig` | Owner-side hook that hands the local ship to the scene's `ShipAimCamera`. |
 | `Combat/Team` | Friendly/Enemy enum used by targeting and unit colors. |
@@ -214,6 +214,7 @@ Built on **Netcode for GameObjects** from day one:
 | `Core/Session/ColorAssignment` | Pure per-team colour-uniqueness resolution (unit tested, Core). |
 | `Core/Session/RosterMath` | Pure roster maths: AI-fill counts, default-team choice, and team-capacity check (unit tested, Core). |
 | `Core/Session/PlayerName` | Pure display-name validation: trim, length cap, reject blank (unit tested, Core). |
+| `Core/Session/SeatPlanner` | Pure match seating: roster → per-team seats, real players first then inert AI fill, colours unique (unit tested, Core). |
 | `Editor/World/TerrainBaker` | Edit-time bake: relief mesh (gentle banks + rolling hills) with a vertex-colour shore + water plane; saves the scene (menu item). |
 | `Editor/World/DecorationScatter` | Edit-time, seeded scatter of Quaternius decoration props (shore palms/clutter + inland trees/rocks) under `WorldDecor`; seated on the relief, clear of water/bases/turrets (menu item). |
 | `Editor/World/MinimapBaker` | Edit-time bake of the top-down **terrain image** for the minimap backdrop (`Spellships/Bake Minimap`): frames to the HUD's map extent and auto-assigns the PNG to `HudController`. Re-run after re-baking terrain. |
@@ -310,13 +311,12 @@ EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
   (off by default → flat fresnel fallback). Bob and wake amplitudes and the radial-burst arc
   (`Ability_Pulse` speed/lifetime/pitch) are first-pass too.
 - Promote ability hotkeys from raw `Keyboard` reads to dedicated input actions.
-- **Lobby / Game / Results loop is mid-build**: the scene flow, persistent `SessionManager`,
-  and the **Lobby** (name / team / unique-colour picking, host Start) are in. Remaining:
-  **roster-driven ship spawning + AI fill** (no ships spawn yet), per-player **scoring**, and
-  the **Results** screen (still a placeholder, stepped by a temporary button).
-- Cross-team **player** assignment (the ability damage path is PvP-ready, but all
-  players currently spawn Friendly, so ships don't yet damage each other) — handled by
-  the lobby roster work above.
+- **Lobby / Game / Results loop is mid-build**: scene flow, persistent `SessionManager`, the
+  **Lobby** (name / team / unique-colour picking, host Start), and **roster-driven ship spawning
+  + AI fill** (ships now spawn on their roster team, so the PvP damage path is live across teams)
+  are in. Remaining: per-ship **colour tint** + a **viewer-relative HUD** (banner / minimap for a
+  Red local player), per-player **scoring**, and the **Results** screen (still a placeholder,
+  stepped by a temporary button).
 - MPPM auto client/host role selection.
 - Game-feel tuning of the new world: push-back force curve (`PushbackConfig`), creep
   speed / lane pacing (`UnitConfig`), turret range/damage balance, base ergonomics

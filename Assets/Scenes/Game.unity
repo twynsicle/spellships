@@ -2487,6 +2487,52 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: bdfedbe7fea7dae47863e47f48c3aa0b, type: 3}
   m_PrefabInstance: {fileID: 175459513}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &182106491
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 182106493}
+  - component: {fileID: 182106492}
+  m_Layer: 0
+  m_Name: EnemySpawn
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &182106492
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 182106491}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8378fc006de67c14e97014f4abc2a102, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spellships::Spellships.Ship.PlayerSpawnPoint
+  team: 1
+  perPlayerSpacing: 4
+--- !u!4 &182106493
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 182106491}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 1, z: 0, w: -0.00000004371139}
+  m_LocalPosition: {x: -4, y: 0.3, z: 145}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &189191744
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -16498,6 +16544,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8378fc006de67c14e97014f4abc2a102, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Spellships::Spellships.Ship.PlayerSpawnPoint
+  team: 0
   perPlayerSpacing: 4
 --- !u!4 &1091278740
 Transform:
@@ -31243,3 +31290,4 @@ SceneRoots:
   - {fileID: 628348543}
   - {fileID: 343229098}
   - {fileID: 1185996410}
+  - {fileID: 182106493}

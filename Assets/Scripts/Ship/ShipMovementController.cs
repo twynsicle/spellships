@@ -22,8 +22,12 @@ namespace Spellships.Ship
 
         private Rigidbody body;
         private AbilityController abilities;
+        private ShipAgent shipAgent;
         private ShipInputReader input;
         private ShipInputState currentInput;
+
+        // True only on the client that actually steers this ship: its owner, and not an inert AI seat.
+        private bool driving;
 
         /// <summary>Current speed in units/second (for HUD display).</summary>
         public float CurrentSpeed => body != null ? body.linearVelocity.magnitude : 0f;
@@ -35,6 +39,7 @@ namespace Spellships.Ship
         {
             body = GetComponent<Rigidbody>();
             abilities = GetComponent<AbilityController>();
+            shipAgent = GetComponent<ShipAgent>();
         }
 
         public override void OnNetworkSpawn()
@@ -47,14 +52,18 @@ namespace Spellships.Ship
             body.linearDamping = config.linearDamping;
             body.angularDamping = config.angularDamping;
 
-            if (IsOwner)
+            // Steer locally only when this client owns the ship and it isn't an inert AI seat. The host
+            // "owns" server-spawned AI ships, so ownership alone would hand them a camera and input.
+            driving = IsOwner && (shipAgent == null || !shipAgent.IsAi);
+            if (driving)
             {
                 input = new ShipInputReader();
                 GetComponent<LocalCameraRig>()?.Activate();
             }
             else
             {
-                // Non-owners are driven by the replicated transform, not local physics.
+                // Non-drivers (remote ships and AI) are positioned by the server / replicated
+                // transform, not local physics.
                 body.isKinematic = true;
             }
         }
@@ -67,7 +76,7 @@ namespace Spellships.Ship
 
         private void Update()
         {
-            if (IsOwner && input != null)
+            if (driving && input != null)
             {
                 currentInput = input.Read();
             }
@@ -75,7 +84,7 @@ namespace Spellships.Ship
 
         private void FixedUpdate()
         {
-            if (!IsOwner)
+            if (!driving)
             {
                 return;
             }

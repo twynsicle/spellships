@@ -283,6 +283,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Spellships::Spellships.Networking.SessionManager
   ShowTopMostFoldoutHeaderGroup: 1
   config: {fileID: 11400000, guid: 03163baff503c3d4da5fe841bcf648f6, type: 2}
+  shipPrefab: {fileID: 8748343693216212388, guid: 9a18e2a992bc9054ca2a4120b9c8082a, type: 3}
 --- !u!114 &457314556
 MonoBehaviour:
   m_ObjectHideFlags: 0

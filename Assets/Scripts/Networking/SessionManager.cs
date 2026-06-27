@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Spellships.Combat;
 using Spellships.Configs;
 using Spellships.Session;
+using Spellships.Ship;
 using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
@@ -26,6 +27,9 @@ namespace Spellships.Networking
     public sealed class SessionManager : NetworkBehaviour
     {
         [SerializeField] private SessionConfig config;
+
+        [Tooltip("Ship prefab the server spawns for every seat (real players and AI fill).")]
+        [SerializeField] private GameObject shipPrefab;
 
         public static SessionManager Instance { get; private set; }
 
@@ -191,11 +195,39 @@ namespace Spellships.Networking
 
             currentContentScene = sceneName;
             loading = false;
+
+            // With the Game scene active and its in-scene objects (spawn markers, Match) up, fill the
+            // match from the roster: one ship per seat, empty seats filled with inert AI.
+            if (sceneName == config.gameScene)
+            {
+                SpawnRosterShips();
+            }
         }
 
         private void HandlePhaseReplicated(SessionPhase previous, SessionPhase current)
         {
             PhaseChanged?.Invoke();
+        }
+
+        // --- Match spawning (server) ---
+
+        private void SpawnRosterShips()
+        {
+            if (shipPrefab == null)
+            {
+                Debug.LogError("SessionManager: no ship prefab assigned; cannot spawn the match.");
+                return;
+            }
+
+            List<RosterEntry> realPlayers = new List<RosterEntry>(roster.Count);
+            for (int i = 0; i < roster.Count; i++)
+            {
+                PlayerSlot slot = roster[i];
+                realPlayers.Add(new RosterEntry(slot.Team, slot.ColorIndex, slot.ClientId));
+            }
+
+            List<Seat> seats = SeatPlanner.Plan(realPlayers, config.playersPerTeam);
+            ShipSpawnService.SpawnSeats(shipPrefab, seats);
         }
 
         // --- Roster (server) ---
