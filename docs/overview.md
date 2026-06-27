@@ -98,8 +98,10 @@ sync with the code (see the sync rule in `CLAUDE.md`).
   slowed (`timeMultiplier`) and dialed down to a gentle wide-river amplitude (`largeWindSpeed` 16,
   `largeChaos` 0.5, `largeBand0Multiplier` 0.7 → ~±0.25 m, set in `TerrainBaker`) so heavy hulls
   ride it rather than getting tossed; **Script Interactions** are on so gameplay can read wave
-  height, and **foam + deformation** are on so ship-wake decals show. A `Sky and Fog Volume`
-  (physically based sky + fixed exposure) and a directional **sun** light the scene.
+  height, and **foam + deformation** are on so ship-wake decals show. Tuned for a denser, deeper
+  read — short `absorptionDistance` (1.0) and **caustics off** — so the sea floor (and its shadows)
+  don't show through and make the channel look shallow. A `Sky and Fog Volume` (physically based
+  sky + fixed exposure) and a directional **sun** light the scene.
 - **Water height for gameplay goes through `WaterProbe`** (`World/WaterProbe`), a thin wrapper
   over HDRP's synchronous CPU query (`WaterSurface.ProjectPointOnWaterSurface`) with a flat
   fallback. Ship bob, wake foam, and water-splash VFX all sample it — there's no separate
@@ -193,8 +195,7 @@ Built on **Netcode for GameObjects** from day one:
 | `Ship/PushbackMath` | Pure push-back force curve (unit tested). |
 | `Ship/KeelMath` | Pure keel/lateral-grip velocity model — frame-rate-independently bleeds sideways skid so the hull tracks its heading (unit tested). |
 | `Ship/BobOnWater` | Visual-only buoyancy on the ship's `Visual` child (on both the Ship and Enemy prefabs): heave + pitch/roll sampled from the HDRP water surface via `WaterProbe` at the ship's position so the bob rides the swell the player sees; never touches physics or replication. Tuned for heavy hulls on a gentle river (heave 0.5, tilt 0.3). |
-| `Ship/ShipWake` | Drives a foam-wake particle trail from the hull's actual world-space speed (reads its own transform delta, so it works on owner and remote peers); pins the foam to the real wave height (`WaterProbe`) so it rides the swell; no networking or physics. Used by the **creeps** (Enemy prefab); the player Ship's particle `Wake` child is disabled in favour of `ShipWakeDecal`. |
-| `Ship/ShipWakeDecal` | Player-ship wake as a **foam-only** HDRP **Water Decal** projected onto the surface behind the hull, strength scaled by speed; same transform-delta read as `ShipWake`, no networking. Wired on the Ship prefab with `WaterWakeDecal` (deformation disabled in the material — the depression rendered as a black trench; foam-only reads as churned water). Footprint 6×20. |
+| `Ship/ShipWakeDecal` | Ship wake as an HDRP **Water Decal** (foam + a small carving **deformation**) projected onto the surface, centred near the hull and trailing, strength scaled by speed; reads its own transform delta so it works on owner and remote peers; no networking. On **both** the Ship and Enemy prefabs (the old particle `ShipWake` is retired). Footprint 7×16, `maxAmplitude` 0.15 (the carving/weight lever — 0 = foam-only; keep small, a deep depression renders as a black trench). Foam is dwell-based so it thins at high speed; the deformation provides the always-visible at-hull disturbance. |
 | `World/WaterProbe` | Single access point for water height/normal: wraps HDRP's synchronous CPU query `WaterSurface.ProjectPointOnWaterSurface` (`SampleHeight`/`SampleDisplacement`/finite-difference `SampleNormal`) with a flat fallback; domain-reload-safe statics. Read by `BobOnWater`, `ShipWake`, and `ImpactVfxPool` (fallback path unit tested). |
 | `World/SandboxMover` | Look-dev only: drives a transform around a flat circular loop at constant speed so wake/bob/water feel can be evaluated in the `Sandbox` scene without the netcode match flow. Never spawned in the shipping game. |
 | `Ship/AbilityController` | Server-auth special abilities (keys 1-4) + slot-0 mirror; replicated per-slot timers; data-driven executors. |
@@ -297,8 +298,8 @@ through the end banner). The two outposts are placed in the scene (`Outpost_Frie
 spawn onto lanes; a `WorldRoot` object carries `ChannelFieldAuthority` + `TurretPlacer` +
 `ImpactVfxPool` (the local impact-VFX pools, fed the `WaterSplash` and `WoodHit` ParticleSystem
 prefabs), and a scene `Match` NetworkObject carries `MatchController` (the match lifecycle +
-combatant registry). The ship's `Visual` child carries `BobOnWater`; a `Wake` child carries `ShipWake` + a
-foam particle system (the Enemy creep prefab carries a smaller `Wake` too).
+combatant registry). The ship's `Visual` child carries `BobOnWater`; the ship root carries
+`ShipWakeDecal` (an HDRP water-decal wake, on both the Ship and Enemy prefabs).
 The HUD lives on a `UIDocument` GameObject (with `HudController` + a `PanelSettings`)
 sourcing `Assets/UI/Hud.uxml`. These gameplay objects live in **`Assets/Scenes/Game.unity`**;
 the persistent `NetworkManager` + `Session` (`SessionManager`) live in
@@ -335,18 +336,18 @@ EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
   Camera) exposes `distance`, `pivotHeight`, the pitch range, mouse `sensitivity`,
   and `invertVertical`; the defaults are a first pass and will want tuning to taste.
 - Ability balance and real HUD icon art (placeholders for now). Impact VFX (`ImpactVfxPool`:
-  water spurt + brown wood splinters) and ship wakes (`ShipWake`) are in and fully local; the
-  ParticleSystem looks are first-pass — rebuild via `Spellships/Setup/Build Impact VFX` and tune
-  the prefabs. No SFX yet.
+  water spurt + brown wood splinters) are in and fully local; the ParticleSystem looks are
+  first-pass — rebuild via `Spellships/Setup/Build Impact VFX` and tune the prefabs. No SFX yet.
 - **Water** is now HDRP's built-in **Water System** (`WorldWater` `WaterSurface`), not a custom
-  shader. Appearance (colour/scattering/foam) and the gentle-river swell/bob are tuned-to-taste
-  first-pass values (iterate in the `Sandbox` scene). The player **wake decal** (`ShipWakeDecal` +
-  `WaterWakeDecal`) is wired and foam-only; outstanding water work: **shoreline foam** where water
-  meets land (HDRP's water only does wind-driven whitecaps — needs a foam mask from the terrain SDF
-  or a coastline foam-generator decal); the channels render as a **flat ocean** rather than
-  **flowing rivers** (a current/flow map from the lane polylines is a later upgrade); and the creeps
-  still use the particle `ShipWake` (could unify on the decal, watching the decal-atlas budget with
-  many creeps).
+  shader. Appearance (colour/scattering/foam), the gentle-river swell/bob, and the wake (foam +
+  carving deformation) are tuned-to-taste first-pass values — iterate in the `Sandbox` scene.
+  Outstanding water work: **shoreline foam** where water meets land (HDRP's water only does
+  wind-driven whitecaps — needs a foam mask from the terrain SDF or a coastline foam-generator
+  decal); the wake **foam thins at high speed** (HDRP foam is dwell-based; the carving deformation
+  compensates at the hull, but the foam trail could be strengthened); **both ships now spawn a water
+  decal** so watch the HDRP water-decal atlas budget with many creeps; and the channels render as a
+  **flat ocean** rather than **flowing rivers** (a current/flow map from the lane polylines is a
+  later upgrade).
 - **URP→HDRP migration is complete**: the URP package is removed and post-processing
   (tonemapping/bloom/vignette) runs as HDRP volume overrides. Remaining HDRP polish: Lobby/Results
   scene lighting (their placeholder suns are intensity-1 and no longer cast shadows).

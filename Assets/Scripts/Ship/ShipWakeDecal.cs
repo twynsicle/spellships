@@ -26,13 +26,13 @@ namespace Spellships.Ship
         [SerializeField] private float minSpeed = 0.4f;
 
         [Tooltip("Footprint of the wake decal on the water (X across, Y along the hull).")]
-        [SerializeField] private Vector2 regionSize = new Vector2(4f, 12f);
+        [SerializeField] private Vector2 regionSize = new Vector2(7f, 16f);
 
-        [Tooltip("How far behind the hull centre the wake patch sits.")]
-        [SerializeField] private float sternOffset = 3f;
+        [Tooltip("How far behind the hull centre the wake patch sits. Small so the deformation carves under the hull, not just trailing.")]
+        [SerializeField] private float sternOffset = 2f;
 
-        [Tooltip("Peak surface deformation the wake carves at full speed.")]
-        [SerializeField] private float maxAmplitude = 0.25f;
+        [Tooltip("Peak surface deformation the wake carves at full speed. The carving/weight; 0 = foam-only. Keep small — a deep depression renders as a black trench.")]
+        [SerializeField] private float maxAmplitude = 0.15f;
 
         [Tooltip("Peak foam strength at full speed.")]
         [SerializeField] private float maxFoam = 1f;

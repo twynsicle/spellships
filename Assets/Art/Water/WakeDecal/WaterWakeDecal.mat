@@ -28,7 +28,7 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _AffectDeformation: 0
+    - _AffectDeformation: 1
     - _AffectFoam: 1
     - _Float: 0.1
     - _Max_Amplitude: 0.6
