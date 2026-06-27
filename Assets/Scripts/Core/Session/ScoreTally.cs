@@ -11,6 +11,14 @@ namespace Spellships.Session
         Tower
     }
 
+    /// <summary>Which scoreboard row a kill is credited to: a player, or a whole team's creeps or towers.</summary>
+    public enum ScoreActor
+    {
+        Player,
+        Creeps,
+        Towers
+    }
+
     /// <summary>A running per-player kill tally: players / creeps / towers destroyed.</summary>
     public readonly struct PlayerScore
     {

@@ -12,4 +12,4 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3f5e4c71360a15541860ee95090a43a4, type: 3}
   m_Name: MatchConfig
   m_EditorClassIdentifier: Spellships::Spellships.Configs.MatchConfig
-  restartDelay: 6
+  restartDelay: 3

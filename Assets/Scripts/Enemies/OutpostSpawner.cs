@@ -133,7 +133,7 @@ namespace Spellships.Enemies
             GameObject enemy = Instantiate(config.enemyPrefab, position, Quaternion.identity);
             enemy.GetComponent<Combatant>().InitialTeam = team; // staged; copied to the NetworkVariable on spawn
             enemy.GetComponent<RouteFollower>().AssignRoute(route, direction, map.waterY, lateralOffset);
-            enemy.GetComponent<NetworkObject>().Spawn();
+            enemy.GetComponent<NetworkObject>().Spawn(destroyWithScene: true);
         }
 
         /// <summary>Legacy ring spawn around the outpost, for scenes without a MapLayout.</summary>
@@ -142,7 +142,7 @@ namespace Spellships.Enemies
             Vector3 position = transform.position + RandomSpawnOffset();
             GameObject enemy = Instantiate(config.enemyPrefab, position, Quaternion.identity);
             enemy.GetComponent<Combatant>().InitialTeam = team; // staged; copied to the NetworkVariable on spawn
-            enemy.GetComponent<NetworkObject>().Spawn();
+            enemy.GetComponent<NetworkObject>().Spawn(destroyWithScene: true);
         }
 
         /// <summary>

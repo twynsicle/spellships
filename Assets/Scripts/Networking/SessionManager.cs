@@ -38,8 +38,9 @@ namespace Spellships.Networking
 
         private readonly NetworkList<PlayerSlot> roster = new NetworkList<PlayerSlot>();
 
-        // One score row per real player; cleared and re-seeded from the roster on each Game load.
-        private readonly NetworkList<PlayerScoreEntry> scores = new NetworkList<PlayerScoreEntry>();
+        // The match scoreboard: one row per real player plus a creeps and a towers row per team, so
+        // every kill is attributed. Cleared and re-seeded on each Game load.
+        private readonly NetworkList<ScoreEntry> scores = new NetworkList<ScoreEntry>();
 
         // The team that won the match just played; read by the Results screen (the per-Game
         // MatchController is already gone by the time Results loads).
@@ -64,8 +65,8 @@ namespace Spellships.Networking
         /// <summary>The lobby roster — one entry per real player (AI fill seats are computed at match start, not stored here).</summary>
         public NetworkList<PlayerSlot> Roster => roster;
 
-        /// <summary>Per-player match scores (players/creeps/towers destroyed); one row per real player.</summary>
-        public NetworkList<PlayerScoreEntry> Scores => scores;
+        /// <summary>The match scoreboard (players/creeps/towers destroyed): a row per real player plus per-team creeps/towers.</summary>
+        public NetworkList<ScoreEntry> Scores => scores;
 
         /// <summary>The team that won the match just played, for the Results screen.</summary>
         public Team MatchWinner => matchWinner.Value;
@@ -247,19 +248,32 @@ namespace Spellships.Networking
 
         // --- Scoring (server) ---
 
-        // A fresh, zeroed score row per real player; called as each Game scene loads.
+        // Fresh, zeroed scoreboard for a new match: a row per real player plus a creeps and a towers
+        // row for each team, so every kill (player, creep, or tower) has a row to land in.
         private void ResetScores()
         {
             scores.Clear();
             for (int i = 0; i < roster.Count; i++)
             {
-                scores.Add(new PlayerScoreEntry { ClientId = roster[i].ClientId });
+                PlayerSlot slot = roster[i];
+                scores.Add(new ScoreEntry { Actor = ScoreActor.Player, ClientId = slot.ClientId, Team = slot.Team });
             }
+
+            AddTeamActorRow(Team.Friendly, ScoreActor.Creeps);
+            AddTeamActorRow(Team.Friendly, ScoreActor.Towers);
+            AddTeamActorRow(Team.Enemy, ScoreActor.Creeps);
+            AddTeamActorRow(Team.Enemy, ScoreActor.Towers);
+        }
+
+        private void AddTeamActorRow(Team team, ScoreActor actor)
+        {
+            scores.Add(new ScoreEntry { Actor = actor, Team = team });
         }
 
         /// <summary>
-        /// Server: credit a kill to the player who dealt it. Creeps/turrets/AI pass an invalid
-        /// <see cref="CombatantId"/> and so credit nobody; a fallen base scores nothing (it's the win).
+        /// Server: credit a kill to whoever dealt it — a player's own row, or their team's creeps/towers
+        /// row. Inert AI ships pass an invalid <see cref="CombatantId"/> and credit nobody; a fallen base
+        /// scores nothing (it's the win, not a tallied kill).
         /// </summary>
         public void CreditKill(CombatantId killer, CombatantKind victimKind)
         {
@@ -274,21 +288,51 @@ namespace Spellships.Networking
                 return;
             }
 
-            for (int i = 0; i < scores.Count; i++)
+            int index = FindScoreRow(killer);
+            if (index < 0)
             {
-                PlayerScoreEntry entry = scores[i];
-                if (entry.ClientId != killer.ClientId)
-                {
-                    continue;
-                }
-
-                PlayerScore updated = new PlayerScore(entry.Players, entry.Creeps, entry.Towers).Add(category);
-                entry.Players = updated.Players;
-                entry.Creeps = updated.Creeps;
-                entry.Towers = updated.Towers;
-                scores[i] = entry;
                 return;
             }
+
+            ScoreEntry entry = scores[index];
+            PlayerScore updated = new PlayerScore(entry.Players, entry.Creeps, entry.Towers).Add(category);
+            entry.Players = updated.Players;
+            entry.Creeps = updated.Creeps;
+            entry.Towers = updated.Towers;
+            scores[index] = entry;
+        }
+
+        // The scoreboard row a killer's kills count toward: a player's own row, or their team's
+        // creeps/towers aggregate row. Returns -1 if no row matches (e.g. a kill by an unseated client).
+        private int FindScoreRow(CombatantId killer)
+        {
+            for (int i = 0; i < scores.Count; i++)
+            {
+                ScoreEntry entry = scores[i];
+                switch (killer.Kind)
+                {
+                    case AttackerKind.Player:
+                        if (entry.Actor == ScoreActor.Player && entry.ClientId == killer.ClientId)
+                        {
+                            return i;
+                        }
+                        break;
+                    case AttackerKind.Creep:
+                        if (entry.Actor == ScoreActor.Creeps && entry.Team == killer.Team)
+                        {
+                            return i;
+                        }
+                        break;
+                    case AttackerKind.Tower:
+                        if (entry.Actor == ScoreActor.Towers && entry.Team == killer.Team)
+                        {
+                            return i;
+                        }
+                        break;
+                }
+            }
+
+            return -1;
         }
 
         /// <summary>Server: the per-Game match controller calls this when a match ends, to show Results.</summary>

@@ -101,10 +101,12 @@ Built on **Netcode for GameObjects** from day one:
   `GameBootstrap` starts the host in Bootstrap, then hands off to `SessionManager`,
   which drives the **Lobby → Game → Results → Lobby** loop via NGO networked scene loads:
   each content scene loads **additively over the persistent Bootstrap scene**, and the
-  previous content scene is then unloaded. Bootstrap (NetworkManager + Session) is never
-  unloaded, so the persistent objects survive every transition (a `LoadSceneMode.Single`
-  load tears them down intermittently, even when `DontDestroyOnLoad`) and each Game load is
-  a genuinely fresh match (host = server + local client).
+  previous content scene is then unloaded — taking its NetworkObjects with it (every match spawn
+  uses `destroyWithScene`, so creeps, projectiles, and turrets clear on the way to Results, not just
+  the static world geometry). Bootstrap (NetworkManager + Session) is never unloaded, so the
+  persistent objects survive every transition (a `LoadSceneMode.Single` load tears them down
+  intermittently, even when `DontDestroyOnLoad`) and each Game load is a genuinely fresh match
+  (host = server + local client).
 - **Lobby roster** — the persistent `SessionManager` holds a `NetworkList<PlayerSlot>` (one
   seat per real player: name, team, colour, ready). Players change their own seat through
   server RPCs, which the server validates: a **non-empty name** (`PlayerName`), **at most three
@@ -144,8 +146,7 @@ Built on **Netcode for GameObjects** from day one:
   unique colour, then press **Start Game**. Once in a match, steer the hull with **WASD** and
   aim the camera/crosshair with the **mouse** (the cursor is locked for turret-style aiming;
   press **Esc** to release it in the Editor). Drive toward an outpost to bring enemies into
-  weapon range. (Roster-driven ship spawning and the Results screen are still being built — see
-  "Not done yet".)
+  weapon range.
 - **Multiplayer**: use the **Multiplayer Play Mode** package to add virtual
   players (the MPPM auto-join branch is still a TODO in `GameBootstrap`).
 - `Attack` is bound in the input asset but intentionally **unused** — auto-attack
@@ -157,9 +158,9 @@ Built on **Netcode for GameObjects** from day one:
 | Script | Role |
 | --- | --- |
 | `Networking/GameBootstrap` | In Bootstrap: the main editor (and a build) starts Host then hands off to `SessionManager` to load the lobby; extra Multiplayer-Play-Mode instances start as clients and connect to it (`CurrentPlayer.IsMainEditor`). |
-| `Networking/SessionManager` | Persistent, server-authoritative session: owns the replicated `SessionPhase`, the `NetworkList<PlayerSlot>` lobby roster (seat-change RPCs with per-team colour uniqueness), and the `NetworkList<PlayerScoreEntry>` match scores (`CreditKill` per death, reset each Game load); drives the Lobby → Game → Results loop via NGO networked scene loads and survives them (`DontDestroyOnLoad`). Host `StartGameRpc` / `RequestReplayRpc` step the loop. |
+| `Networking/SessionManager` | Persistent, server-authoritative session: owns the replicated `SessionPhase`, the `NetworkList<PlayerSlot>` lobby roster (seat-change RPCs with per-team colour uniqueness), and the `NetworkList<ScoreEntry>` match scoreboard (`CreditKill` per death — players plus per-team creeps/towers; reset each Game load); drives the Lobby → Game → Results loop via NGO networked scene loads and survives them (`DontDestroyOnLoad`). Host `StartGameRpc` / `RequestReplayRpc` step the loop. |
 | `Networking/PlayerSlot` | One replicated lobby seat (client id, name, team, colour index, ready, isAI); blittable + `IEquatable` for the roster NetworkList. |
-| `Networking/PlayerScoreEntry` | One replicated per-player match score (client id, players/creeps/towers destroyed); blittable + `IEquatable` for the scores NetworkList. |
+| `Networking/ScoreEntry` | One replicated scoreboard row — players/creeps/towers destroyed by one actor: a player (by client id) or a whole team's creeps or towers (by team); blittable + `IEquatable` for the scores NetworkList. |
 | `Networking/ClientNetworkTransform` | Owner-authoritative `NetworkTransform` for the ship. |
 | `Ship/ShipInput` | Pure Move-vector → throttle/turn mapping + input reader. |
 | `Ship/ShipMovementController` | Owner-side Rigidbody tank steering; applies keel lateral-grip (`KeelMath`) so the hull tracks its heading instead of skidding; applies the speed-boost multiplier; exposes speed for the HUD. |
@@ -202,12 +203,12 @@ Built on **Netcode for GameObjects** from day one:
 | `UI/MinimapShipMarker` | `Painter2D` minimap marker: a boat that points the ship's heading, plus a camera-angle cone for the local ship. |
 | `UI/LobbyController` | Drives the lobby screen: two team columns from the roster, name/team/colour pickers (taken colours and full teams grey out), host-only Start; all changes go through `SessionManager` RPCs. |
 | `UI/LocalPlayerPrefs` | Persists the local player's name/team/colour across app restarts (PlayerPrefs); sent to the server on lobby entry. |
-| `UI/ResultsController` | Drives the Results screen: per-team score columns (player rows + totals) from the replicated `Scores`/`Roster`, a winner title, and a host-only Replay → lobby. |
+| `UI/ResultsController` | Drives the Results screen: a full-screen scoreboard with the two teams stacked as tables (player rows joined to the roster + per-team creeps/towers + a totals row; the local player's row highlighted) from the replicated `Scores`/`Roster`, a winner title, and a host-only Replay → lobby (bottom-right). |
 | `Input/InputSystem_Actions` | Generated input wrapper (lives here so it shares the `Spellships` assembly). |
 | `World/MapLayout` | Authored source of truth: lanes, relief params, bases, turret sites. |
 | `World/ChannelField` / `ChannelFieldMath` | Channel signed-distance field + pure relief/geometry math, incl. `HillElevation` (additive inland Perlin hills) (unit tested). |
 | `World/ChannelFieldAuthority` | Scene holder that builds the `ChannelField` and exposes it to ships. |
-| `World/TurretPlacer` | Server-spawns turrets from `MapLayout` on server start. |
+| `World/TurretPlacer` | Server-spawns turrets from `MapLayout` on server start, into the Game scene (`destroyWithScene`) so they clear on the Results transition. |
 | `Match/MatchController` | Server-authoritative match lifecycle and the session-scoped owner of `CombatantRegistry`. Scene NetworkObject with a static `Instance` (like `ChannelFieldAuthority`); replicates `MatchPhase` + the winning `Team`. Reports every combatant death to `SessionManager.CreditKill` (attributed via `CombatantId`); when a base (outpost) falls the other team wins and, after `MatchConfig.restartDelay` (the end-banner duration), hands off to `SessionManager` to load Results — no in-place restart. Gates `OutpostSpawner` to `InProgress`. |
 | `Match/MatchPhase` | WaitingForPlayers → InProgress → Ended enum, replicated to every peer for the HUD (Core). |
 | `Match/MatchRules` | Pure win resolution — the team whose base still stands (unit tested, Core). |
@@ -217,9 +218,9 @@ Built on **Netcode for GameObjects** from day one:
 | `Core/Session/RosterMath` | Pure roster maths: AI-fill counts, default-team choice, and team-capacity check (unit tested, Core). |
 | `Core/Session/PlayerName` | Pure display-name validation: trim, length cap, reject blank (unit tested, Core). |
 | `Core/Session/SeatPlanner` | Pure match seating: roster → per-team seats, real players first then inert AI fill, colours unique (unit tested, Core). |
-| `Core/Session/ScoreTally` | Pure scoring rules: which column a kill counts toward + a per-player tally (unit tested, Core). |
+| `Core/Session/ScoreTally` | Pure scoring rules: which column a kill counts toward, the scoreboard-row actor (player / creeps / towers), and a per-row tally (unit tested, Core). |
 | `Core/Combat/CombatantKind` | Ship/Unit/Structure/Turret enum (drives targeting, the unit cap, minimap, scoring) (Core). |
-| `Core/Combat/CombatantId` | Blittable kill-attribution id (a real player by client id, or None); threaded through the damage chain (Core). |
+| `Core/Combat/CombatantId` | Blittable kill-attribution id — a real player (by client id), a team's creeps or towers (by team), or None; threaded through the damage chain (Core). |
 | `Editor/World/TerrainBaker` | Edit-time bake: relief mesh (gentle banks + rolling hills) with a vertex-colour shore + water plane; saves the scene (menu item). |
 | `Editor/World/DecorationScatter` | Edit-time, seeded scatter of Quaternius decoration props (shore palms/clutter + inland trees/rocks) under `WorldDecor`; seated on the relief, clear of water/bases/turrets (menu item). |
 | `Editor/World/MinimapBaker` | Edit-time bake of the top-down **terrain image** for the minimap backdrop (`Spellships/Bake Minimap`): frames to the HUD's map extent and auto-assigns the PNG to `HudController`. Re-run after re-baking terrain. |
@@ -317,11 +318,12 @@ EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
   (`Ability_Pulse` speed/lifetime/pitch) are first-pass too.
 - Promote ability hotkeys from raw `Keyboard` reads to dedicated input actions.
 - **Lobby → Game → Results loop is functional end-to-end** (lobby pick + host Start →
-  roster-driven spawn with inert AI fill → kills scored by player → base falls → Results with
-  per-team / per-player players-creeps-towers → host Replay → lobby; MPPM-testable). Remaining is
-  polish: lobby/results **visual design**, real **AI behaviour** (fill ships are inert), handling
-  **>6 players** (spectators), and the per-ship colour reads muddy on the single-atlas hull (a
-  dedicated accent surface would be cleaner).
+  roster-driven spawn with inert AI fill → kills attributed to the player, creep, or tower that
+  dealt them → base falls → a full-screen Results scoreboard with per-player and per-team
+  creeps/towers rows → host Replay → lobby; MPPM-testable). Remaining is polish: lobby **visual
+  design**, real **AI behaviour** (fill ships are inert), handling **>6 players** (spectators), and
+  the per-ship colour reads muddy on the single-atlas hull (a dedicated accent surface would be
+  cleaner).
 - Game-feel tuning of the new world: push-back force curve (`PushbackConfig`), creep
   speed / lane pacing (`UnitConfig`), turret range/damage balance, base ergonomics
   (spawn harbour, ship fan direction), and exact lane shapes/scale (`MapLayout`).

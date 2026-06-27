@@ -48,9 +48,12 @@ namespace Spellships.Ship
             {
                 isAi.Value = initialIsAi;
                 colorIndex.Value = initialColorIndex;
-                // Credit this ship's kills to its owning player; an AI seat scores nobody.
-                GetComponent<Combatant>().CombatantId =
-                    initialIsAi ? CombatantId.None : CombatantId.Player(OwnerClientId);
+                // Credit this ship's kills to its owning player (with its team for the scoreboard);
+                // an AI seat scores nobody.
+                Combatant combatant = GetComponent<Combatant>();
+                combatant.CombatantId = initialIsAi
+                    ? CombatantId.None
+                    : CombatantId.Player(OwnerClientId, combatant.InitialTeam);
             }
 
             if (!IsAi)

@@ -360,7 +360,7 @@ namespace Spellships.Ship
             Vector3 velocity = ArcMath.LaunchVelocity(origin, aimPoint, cfg.arcHeight, Physics.gravity.magnitude);
 
             GameObject shell = Instantiate(cfg.projectilePrefab, origin, Quaternion.identity);
-            shell.GetComponent<NetworkObject>().Spawn();
+            shell.GetComponent<NetworkObject>().Spawn(destroyWithScene: true);
             shell.GetComponent<ArtilleryProjectile>().Initialize(
                 velocity, combatant.Team.Value, combatant.CombatantId, cfg.aoeRadius, cfg.aoeDamage, aimPoint.y);
         }
@@ -386,7 +386,7 @@ namespace Spellships.Ship
                 Vector3 direction = flat * Mathf.Cos(pitchRad) + Vector3.up * Mathf.Sin(pitchRad);
 
                 GameObject pellet = Instantiate(cfg.projectilePrefab, origin + flat, Quaternion.LookRotation(direction));
-                pellet.GetComponent<NetworkObject>().Spawn();
+                pellet.GetComponent<NetworkObject>().Spawn(destroyWithScene: true);
                 // Splash plane is the water surface (y=0) — the same plane ability aim assumes.
                 pellet.GetComponent<Projectile>().Initialize(
                     direction, cfg.projectileSpeed, cfg.damage, cfg.projectileLifetime,

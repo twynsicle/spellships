@@ -321,7 +321,7 @@ namespace Spellships.UI
 
             if (matchBannerSubtitle != null)
             {
-                matchBannerSubtitle.text = "Next match starting…";
+                matchBannerSubtitle.text = "Loading results…";
             }
         }
 

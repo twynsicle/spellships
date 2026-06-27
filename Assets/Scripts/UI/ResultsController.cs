@@ -8,11 +8,13 @@ using UnityEngine.UIElements;
 namespace Spellships.UI
 {
     /// <summary>
-    /// Drives the post-match Results screen: per-team columns of player scores (players / creeps /
-    /// towers destroyed) with team totals, a winner title, and a host-only Replay button back to the
-    /// lobby. Reads the replicated <see cref="SessionManager.Scores"/> + <see cref="SessionManager.Roster"/>
-    /// (AI seats aren't scored, so only real players show); Replay goes through the server RPC. Lazily
-    /// acquires the persistent session like <see cref="LobbyController"/>.
+    /// Drives the post-match Results screen: the two teams stacked as tables of per-actor scores
+    /// (players / creeps / towers destroyed), each with player rows joined to the roster for name +
+    /// colour, the team's aggregate creeps/towers rows, and a totals row. The local player's row is
+    /// highlighted. A winner title sits on top and a host-only Replay button bottom-right. Reads the
+    /// replicated <see cref="SessionManager.Scores"/> + <see cref="SessionManager.Roster"/> and goes
+    /// back to the lobby through the server RPC. Lazily acquires the persistent session like
+    /// <see cref="LobbyController"/>.
     /// </summary>
     [RequireComponent(typeof(UIDocument))]
     public sealed class ResultsController : MonoBehaviour
@@ -21,10 +23,8 @@ namespace Spellships.UI
         private SessionManager session;
 
         private Label title;
-        private Label blueTotal;
-        private Label redTotal;
-        private VisualElement blueList;
-        private VisualElement redList;
+        private VisualElement blueRows;
+        private VisualElement redRows;
         private Button replayButton;
 
         private bool initialized;
@@ -60,14 +60,11 @@ namespace Spellships.UI
         {
             VisualElement root = document.rootVisualElement;
             title = root.Q<Label>("title");
-            blueTotal = root.Q<Label>("blue-total");
-            redTotal = root.Q<Label>("red-total");
-            blueList = root.Q<VisualElement>("blue-list");
-            redList = root.Q<VisualElement>("red-list");
+            blueRows = root.Q<VisualElement>("blue-rows");
+            redRows = root.Q<VisualElement>("red-rows");
             replayButton = root.Q<Button>("replay");
 
-            if (title == null || blueTotal == null || redTotal == null || blueList == null
-                || redList == null || replayButton == null)
+            if (title == null || blueRows == null || redRows == null || replayButton == null)
             {
                 return; // UXML not fully built this frame; retry next frame
             }
@@ -83,7 +80,7 @@ namespace Spellships.UI
 
         private void OnReplayClicked() => session.RequestReplayRpc();
 
-        private void HandleScoresChanged(NetworkListEvent<PlayerScoreEntry> change) => Rebuild();
+        private void HandleScoresChanged(NetworkListEvent<ScoreEntry> change) => Rebuild();
 
         private void HandleRosterChanged(NetworkListEvent<PlayerSlot> change) => Rebuild();
 
@@ -94,34 +91,12 @@ namespace Spellships.UI
                 return;
             }
 
-            blueList.Clear();
-            redList.Clear();
+            ulong localId = NetworkManager.Singleton != null
+                ? NetworkManager.Singleton.LocalClientId
+                : ulong.MaxValue;
 
-            int bp = 0, bc = 0, bt = 0;
-            int rp = 0, rc = 0, rt = 0;
-            NetworkList<PlayerSlot> roster = session.Roster;
-            for (int i = 0; i < roster.Count; i++)
-            {
-                PlayerSlot slot = roster[i];
-                PlayerScoreEntry score = FindScore(slot.ClientId);
-                if (slot.Team == Team.Friendly)
-                {
-                    blueList.Add(MakeRow(slot, score));
-                    bp += score.Players;
-                    bc += score.Creeps;
-                    bt += score.Towers;
-                }
-                else
-                {
-                    redList.Add(MakeRow(slot, score));
-                    rp += score.Players;
-                    rc += score.Creeps;
-                    rt += score.Towers;
-                }
-            }
-
-            blueTotal.text = TotalText(bp, bc, bt);
-            redTotal.text = TotalText(rp, rc, rt);
+            BuildTeam(Team.Friendly, blueRows, localId);
+            BuildTeam(Team.Enemy, redRows, localId);
 
             Team won = session.MatchWinner;
             title.text = won == Team.Friendly ? "Blue Team Wins" : "Red Team Wins";
@@ -131,45 +106,164 @@ namespace Spellships.UI
             replayButton.style.display = isHost ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
-        private PlayerScoreEntry FindScore(ulong clientId)
+        // Player rows first (joined to the roster for name + colour), then the team's creeps and towers
+        // aggregate rows, then a totals row summing the whole team's output.
+        private void BuildTeam(Team team, VisualElement container, ulong localId)
         {
-            NetworkList<PlayerScoreEntry> scores = session.Scores;
+            container.Clear();
+            NetworkList<ScoreEntry> scores = session.Scores;
+
+            int tp = 0, tc = 0, tt = 0;
+            ScoreEntry creeps = default;
+            ScoreEntry towers = default;
+            bool hasCreeps = false;
+            bool hasTowers = false;
+
             for (int i = 0; i < scores.Count; i++)
             {
-                if (scores[i].ClientId == clientId)
+                ScoreEntry entry = scores[i];
+                if (entry.Team != team)
                 {
-                    return scores[i];
+                    continue;
+                }
+
+                switch (entry.Actor)
+                {
+                    case ScoreActor.Player:
+                        if (TryFindSlot(entry.ClientId, out PlayerSlot slot))
+                        {
+                            container.Add(PlayerRow(slot, entry, entry.ClientId == localId));
+                            tp += entry.Players;
+                            tc += entry.Creeps;
+                            tt += entry.Towers;
+                        }
+                        break;
+                    case ScoreActor.Creeps:
+                        creeps = entry;
+                        hasCreeps = true;
+                        break;
+                    case ScoreActor.Towers:
+                        towers = entry;
+                        hasTowers = true;
+                        break;
                 }
             }
 
-            return new PlayerScoreEntry { ClientId = clientId };
+            if (hasCreeps)
+            {
+                container.Add(AutoRow("Creeps", team, creeps));
+                tp += creeps.Players;
+                tc += creeps.Creeps;
+                tt += creeps.Towers;
+            }
+
+            if (hasTowers)
+            {
+                container.Add(AutoRow("Towers", team, towers));
+                tp += towers.Players;
+                tc += towers.Creeps;
+                tt += towers.Towers;
+            }
+
+            container.Add(TotalRow(tp, tc, tt));
         }
 
-        private VisualElement MakeRow(PlayerSlot slot, PlayerScoreEntry score)
+        private VisualElement PlayerRow(PlayerSlot slot, ScoreEntry score, bool isLocal)
         {
-            VisualElement row = new VisualElement();
-            row.AddToClassList("score-row");
+            VisualElement row = NewRow();
+            if (isLocal)
+            {
+                row.AddToClassList("score-row--you");
+            }
 
             VisualElement swatch = new VisualElement();
-            swatch.AddToClassList("score-row__swatch");
+            swatch.AddToClassList("col");
+            swatch.AddToClassList("col--swatch");
             swatch.style.backgroundColor = TeamColors.ColorFor(slot.Team, slot.ColorIndex);
             row.Add(swatch);
 
-            Label name = new Label(slot.DisplayName.ToString());
-            name.AddToClassList("score-row__name");
-            row.Add(name);
-
-            Label stats = new Label($"P {score.Players}   C {score.Creeps}   T {score.Towers}");
-            stats.AddToClassList("score-row__stats");
-            row.Add(stats);
-
+            string name = slot.DisplayName.ToString();
+            row.Add(NameCol(isLocal ? name + "  (you)" : name));
+            AddStats(row, score.Players, score.Creeps, score.Towers);
             return row;
         }
 
-        // Same P/C/T vocabulary as the per-player rows, so the column reads consistently.
-        private static string TotalText(int players, int creeps, int towers)
+        // A team's aggregate creeps / towers line.
+        private VisualElement AutoRow(string label, Team team, ScoreEntry score)
         {
-            return $"Total   P {players}   C {creeps}   T {towers}";
+            VisualElement row = NewRow();
+            row.AddToClassList("score-row--auto");
+
+            VisualElement swatch = new VisualElement();
+            swatch.AddToClassList("col");
+            swatch.AddToClassList("col--swatch");
+            swatch.style.backgroundColor = TeamColors.ColorFor(team, 1);
+            row.Add(swatch);
+
+            row.Add(NameCol(label));
+            AddStats(row, score.Players, score.Creeps, score.Towers);
+            return row;
+        }
+
+        private VisualElement TotalRow(int players, int creeps, int towers)
+        {
+            VisualElement row = NewRow();
+            row.AddToClassList("score-row--total");
+
+            VisualElement spacer = new VisualElement();
+            spacer.AddToClassList("col");
+            spacer.AddToClassList("col--spacer");
+            row.Add(spacer);
+
+            row.Add(NameCol("Total"));
+            AddStats(row, players, creeps, towers);
+            return row;
+        }
+
+        private static VisualElement NewRow()
+        {
+            VisualElement row = new VisualElement();
+            row.AddToClassList("score-row");
+            return row;
+        }
+
+        private static Label NameCol(string text)
+        {
+            Label label = new Label(text);
+            label.AddToClassList("col");
+            label.AddToClassList("col--name");
+            return label;
+        }
+
+        private static void AddStats(VisualElement row, int players, int creeps, int towers)
+        {
+            row.Add(StatCol(players));
+            row.Add(StatCol(creeps));
+            row.Add(StatCol(towers));
+        }
+
+        private static Label StatCol(int value)
+        {
+            Label label = new Label(value.ToString());
+            label.AddToClassList("col");
+            label.AddToClassList("col--stat");
+            return label;
+        }
+
+        private bool TryFindSlot(ulong clientId, out PlayerSlot found)
+        {
+            NetworkList<PlayerSlot> roster = session.Roster;
+            for (int i = 0; i < roster.Count; i++)
+            {
+                if (roster[i].ClientId == clientId)
+                {
+                    found = roster[i];
+                    return true;
+                }
+            }
+
+            found = default;
+            return false;
         }
     }
 }

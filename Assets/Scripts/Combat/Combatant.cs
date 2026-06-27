@@ -31,9 +31,10 @@ namespace Spellships.Combat
         public CombatantKind Kind => kind;
 
         /// <summary>
-        /// Who to credit for kills this combatant deals: set by the spawner on the server for player
-        /// ships, left <see cref="CombatantId.None"/> for creeps, turrets, and inert AI. Threaded into
-        /// the projectiles it fires so a kill is attributed by value, never via a live reference.
+        /// Who to credit for kills this combatant deals. Player ships get a client-specific id from
+        /// ShipAgent; creeps and turrets self-assign their team's creep/tower id on spawn; inert AI
+        /// ships and bases stay <see cref="CombatantId.None"/>. Threaded into the projectiles it fires
+        /// so a kill is attributed by value, never via a live reference.
         /// </summary>
         public CombatantId CombatantId { get; set; } = CombatantId.None;
 
@@ -61,6 +62,18 @@ namespace Spellships.Combat
             if (IsServer)
             {
                 Team.Value = initialTeam;
+
+                // Self-assign a kill-attribution id for the AI combatants that fight, so their kills
+                // credit their team's creep/tower tally. Player ships get a client-specific id from
+                // ShipAgent (staged before Spawn); structures (bases) never attack, so they stay None.
+                if (kind == CombatantKind.Unit)
+                {
+                    CombatantId = CombatantId.Creep(initialTeam);
+                }
+                else if (kind == CombatantKind.Turret)
+                {
+                    CombatantId = CombatantId.Tower(initialTeam);
+                }
             }
 
             // Register on every peer: the server scans this for targeting, each

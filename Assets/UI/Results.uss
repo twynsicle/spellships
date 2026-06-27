@@ -1,5 +1,6 @@
-/* Spellships results screen — mirrors the lobby's BEM look. A full-screen opaque panel:
-   winner title, two per-team score columns (rows built in code), and a host Replay button. */
+/* Spellships results screen — a full-screen scoreboard: a winner title, the two teams stacked as
+   tables (player rows + per-team creeps/towers + a totals row), and a host Replay button anchored
+   bottom-right. Fixed-width stat columns keep every row's numbers aligned under the header. */
 
 .results {
     position: absolute;
@@ -7,68 +8,60 @@
     top: 0;
     right: 0;
     bottom: 0;
+    background-color: rgb(8, 12, 18);
+    padding-top: 28px;
+    padding-bottom: 28px;
+    padding-left: 48px;
+    padding-right: 48px;
     align-items: center;
-    background-color: rgba(8, 14, 22, 0.96);
 }
 
 .results__title {
-    font-size: 52px;
+    font-size: 56px;
     -unity-font-style: bold;
+    -unity-text-align: middle-center;
     color: rgb(235, 240, 245);
-    margin-top: 40px;
-    margin-bottom: 20px;
+    margin-bottom: 22px;
 }
 
-.columns {
-    flex-direction: row;
-    justify-content: center;
+.results__body {
+    flex-grow: 1;
+    width: 100%;
+    max-width: 1200px;
 }
 
-.team-col {
-    width: 320px;
-    margin-left: 14px;
-    margin-right: 14px;
-    padding-top: 10px;
-    padding-bottom: 10px;
-    padding-left: 10px;
-    padding-right: 10px;
-    border-radius: 8px;
+.team-table {
+    flex-grow: 1;
+    margin-bottom: 22px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+    padding-left: 16px;
+    padding-right: 16px;
+    border-radius: 10px;
     border-width: 2px;
-    background-color: rgba(20, 28, 38, 0.85);
+    background-color: rgba(20, 28, 38, 0.65);
 }
 
-.team-col--blue {
+.team-table--blue {
     border-color: rgb(61, 133, 235);
 }
 
-.team-col--red {
+.team-table--red {
     border-color: rgb(219, 69, 61);
 }
 
-.team-col__header {
-    font-size: 24px;
+.team-table__title {
+    font-size: 22px;
     -unity-font-style: bold;
     color: rgb(225, 230, 235);
-    -unity-text-align: middle-center;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
 }
 
-.team-col__list {
-    min-height: 120px;
+.team-table__rows {
+    flex-grow: 1;
 }
 
-.team-col__total {
-    margin-top: 10px;
-    padding-top: 8px;
-    border-top-width: 1px;
-    border-top-color: rgba(255, 255, 255, 0.18);
-    font-size: 15px;
-    -unity-font-style: bold;
-    color: rgb(210, 216, 222);
-    -unity-text-align: middle-center;
-}
-
-/* A score row (built in code) */
+/* A scoreboard row — a flex line of columns sized so every row lines up under the header. */
 .score-row {
     flex-direction: row;
     align-items: center;
@@ -76,43 +69,85 @@
     padding-bottom: 5px;
     padding-left: 6px;
     padding-right: 6px;
-    margin-bottom: 4px;
     border-radius: 4px;
-    background-color: rgba(255, 255, 255, 0.06);
 }
 
-.score-row__swatch {
-    width: 16px;
-    height: 16px;
+.score-row--head {
+    border-bottom-width: 1px;
+    border-bottom-color: rgba(255, 255, 255, 0.18);
+    margin-bottom: 4px;
+}
+
+.score-row--head .col {
+    font-size: 13px;
+    -unity-font-style: bold;
+    color: rgb(150, 160, 170);
+}
+
+/* The local player's own row, so they can find themselves at a glance. */
+.score-row--you {
+    background-color: rgba(255, 255, 255, 0.12);
+    border-left-width: 3px;
+    border-left-color: rgb(245, 210, 90);
+}
+
+/* The aggregate creeps / towers rows read as muted, non-player lines. */
+.score-row--auto .col--name {
+    -unity-font-style: italic;
+    color: rgb(150, 160, 170);
+}
+
+.score-row--total {
+    border-top-width: 1px;
+    border-top-color: rgba(255, 255, 255, 0.18);
+    margin-top: 4px;
+}
+
+.score-row--total .col {
+    -unity-font-style: bold;
+    color: rgb(210, 216, 222);
+}
+
+.col {
+    font-size: 16px;
+    color: rgb(225, 230, 235);
+}
+
+.col--swatch {
+    width: 18px;
+    height: 18px;
+    margin-right: 12px;
     border-radius: 4px;
-    margin-right: 8px;
     border-width: 1px;
     border-color: rgba(255, 255, 255, 0.3);
 }
 
-.score-row__name {
+/* Leading spacer that lines header / total rows up with the swatch column (18px + 12px margin). */
+.col--spacer {
+    width: 30px;
+}
+
+.col--name {
     flex-grow: 1;
-    font-size: 15px;
-    color: rgb(225, 230, 235);
 }
 
-.score-row__stats {
-    font-size: 14px;
-    color: rgb(200, 206, 212);
+.col--stat {
+    width: 90px;
+    -unity-text-align: middle-center;
 }
 
-.controls {
-    margin-top: 26px;
-    flex-direction: row;
+.results__replay {
+    position: absolute;
+    right: 32px;
+    bottom: 24px;
 }
 
 .btn {
-    margin-right: 8px;
-    padding-top: 8px;
-    padding-bottom: 8px;
-    padding-left: 22px;
-    padding-right: 22px;
-    font-size: 17px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    padding-left: 26px;
+    padding-right: 26px;
+    font-size: 18px;
     border-radius: 6px;
 }
 

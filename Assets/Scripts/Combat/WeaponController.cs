@@ -102,7 +102,7 @@ namespace Spellships.Combat
             Vector3 direction = (target.transform.position - origin).normalized;
 
             GameObject projectile = Instantiate(config.projectilePrefab, origin, Quaternion.LookRotation(direction));
-            projectile.GetComponent<NetworkObject>().Spawn();
+            projectile.GetComponent<NetworkObject>().Spawn(destroyWithScene: true);
             projectile.GetComponent<Projectile>().Initialize(
                 direction, config.projectileSpeed, config.damage, config.projectileLifetime,
                 combatant.Team.Value, combatant.CombatantId, !config.targetTurrets);

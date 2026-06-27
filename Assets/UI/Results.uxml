@@ -4,22 +4,33 @@
 
         <ui:Label name="title" text="Results" class="results__title" />
 
-        <!-- Per-team score columns; rows are built in ResultsController from the replicated scores -->
-        <ui:VisualElement name="columns" class="columns">
-            <ui:VisualElement class="team-col team-col--blue">
-                <ui:Label text="BLUE" class="team-col__header" />
-                <ui:VisualElement name="blue-list" class="team-col__list" />
-                <ui:Label name="blue-total" text="" class="team-col__total" />
+        <!-- Two teams stacked top/bottom, each a table; data rows are built in ResultsController. -->
+        <ui:VisualElement name="body" class="results__body">
+            <ui:VisualElement class="team-table team-table--blue">
+                <ui:Label text="BLUE TEAM" class="team-table__title" />
+                <ui:VisualElement class="score-row score-row--head">
+                    <ui:VisualElement class="col col--spacer" />
+                    <ui:Label text="Player" class="col col--name" />
+                    <ui:Label text="Players" class="col col--stat" />
+                    <ui:Label text="Creeps" class="col col--stat" />
+                    <ui:Label text="Towers" class="col col--stat" />
+                </ui:VisualElement>
+                <ui:VisualElement name="blue-rows" class="team-table__rows" />
             </ui:VisualElement>
-            <ui:VisualElement class="team-col team-col--red">
-                <ui:Label text="RED" class="team-col__header" />
-                <ui:VisualElement name="red-list" class="team-col__list" />
-                <ui:Label name="red-total" text="" class="team-col__total" />
+
+            <ui:VisualElement class="team-table team-table--red">
+                <ui:Label text="RED TEAM" class="team-table__title" />
+                <ui:VisualElement class="score-row score-row--head">
+                    <ui:VisualElement class="col col--spacer" />
+                    <ui:Label text="Player" class="col col--name" />
+                    <ui:Label text="Players" class="col col--stat" />
+                    <ui:Label text="Creeps" class="col col--stat" />
+                    <ui:Label text="Towers" class="col col--stat" />
+                </ui:VisualElement>
+                <ui:VisualElement name="red-rows" class="team-table__rows" />
             </ui:VisualElement>
         </ui:VisualElement>
 
-        <ui:VisualElement name="controls" class="controls">
-            <ui:Button name="replay" text="Replay" class="btn btn--start" />
-        </ui:VisualElement>
+        <ui:Button name="replay" text="Replay" class="btn btn--start results__replay" />
     </ui:VisualElement>
 </ui:UXML>
