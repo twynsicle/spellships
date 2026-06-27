@@ -49,6 +49,12 @@ namespace Spellships.Match
         /// <summary>Replicated winning team; only meaningful while <see cref="Phase"/> is Ended.</summary>
         public Team Winner => winner.Value;
 
+        /// <summary>
+        /// Seconds a dead ship waits before respawning. A plain config value (identical on every peer),
+        /// exposed so the HUD can show a respawn countdown without replicating a per-player timer.
+        /// </summary>
+        public float RespawnDelay => config != null ? config.respawnDelay : 0f;
+
         /// <summary>Raised on every peer whenever the replicated phase changes (drives the HUD banner).</summary>
         public event Action PhaseChanged;
 

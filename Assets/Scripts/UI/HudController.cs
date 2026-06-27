@@ -73,6 +73,17 @@ namespace Spellships.UI
         private bool labelsBound;
         private int lastSpeedText = int.MinValue;
 
+        private VisualElement respawnOverlay;
+        private RadialCooldown respawnCooldown;
+        private Label respawnSeconds;
+        // Whether the local player has had a ship at least once (so we never flash "respawning" before
+        // their first spawn), plus the running client-side respawn countdown while their ship is dead.
+        private bool wasAlive;
+        private bool respawnActive;
+        private float respawnEndTime;
+        private float respawnTotal;
+        private int lastRespawnSeconds = int.MinValue;
+
         private sealed class AbilitySlot
         {
             public Label Key;
@@ -98,7 +109,9 @@ namespace Spellships.UI
 
             UpdateMatchBanner();
 
-            if (!AcquireLocalShip())
+            bool alive = AcquireLocalShip();
+            UpdateRespawnOverlay(alive);
+            if (!alive)
             {
                 return;
             }
@@ -139,6 +152,19 @@ namespace Spellships.UI
             matchBanner = root.Q<VisualElement>("match-banner");
             matchBannerTitle = root.Q<Label>("match-banner-title");
             matchBannerSubtitle = root.Q<Label>("match-banner-subtitle");
+
+            respawnOverlay = root.Q<VisualElement>("respawn-overlay");
+            respawnSeconds = root.Q<Label>("respawn-seconds");
+            VisualElement respawnRing = root.Q<VisualElement>("respawn-ring");
+            if (respawnRing != null)
+            {
+                // Inserted at 0 so the pie draws behind the seconds label; a depleting wedge like the
+                // ability cooldowns, so the radial reads consistently across the HUD.
+                respawnCooldown = new RadialCooldown();
+                respawnCooldown.AddToClassList("respawn-ring__cooldown");
+                respawnCooldown.OverlayColor = new Color(0.30f, 0.55f, 0.95f, 0.55f);
+                respawnRing.Insert(0, respawnCooldown);
+            }
 
             VisualElement abilityBar = root.Q<VisualElement>("ability-bar");
             if (abilityBar != null)
@@ -323,6 +349,68 @@ namespace Spellships.UI
             {
                 matchBannerSubtitle.text = "Loading results…";
             }
+        }
+
+        // While the local player's ship is dead mid-match, show a centered radial counting down to its
+        // respawn. Driven entirely client-side: the owned ship despawns on death (so AcquireLocalShip
+        // goes null) and a fresh one spawns when the server respawns the seat, which ends the countdown.
+        // The delay is a plain config value, identical on every peer, so nothing needs replicating.
+        private void UpdateRespawnOverlay(bool alive)
+        {
+            if (respawnOverlay == null)
+            {
+                return;
+            }
+
+            if (alive)
+            {
+                wasAlive = true;
+                HideRespawn();
+                return;
+            }
+
+            // Nothing before the player's first ship ever spawns, or once the match is no longer running
+            // (the Victory/Defeat banner owns the screen then).
+            MatchController match = MatchController.Instance;
+            bool inMatch = match != null && match.Phase == MatchPhase.InProgress;
+            if (!wasAlive || !inMatch)
+            {
+                HideRespawn();
+                return;
+            }
+
+            if (!respawnActive)
+            {
+                respawnTotal = Mathf.Max(0.01f, match.RespawnDelay);
+                respawnEndTime = Time.time + respawnTotal;
+                respawnActive = true;
+                respawnOverlay.style.display = DisplayStyle.Flex;
+                lastRespawnSeconds = int.MinValue;
+            }
+
+            float remaining = Mathf.Max(0f, respawnEndTime - Time.time);
+            if (respawnCooldown != null)
+            {
+                respawnCooldown.Fraction = remaining / respawnTotal;
+            }
+
+            int seconds = Mathf.CeilToInt(remaining);
+            if (seconds != lastRespawnSeconds && respawnSeconds != null)
+            {
+                respawnSeconds.text = seconds.ToString();
+                lastRespawnSeconds = seconds;
+            }
+        }
+
+        private void HideRespawn()
+        {
+            if (!respawnActive)
+            {
+                return;
+            }
+
+            respawnActive = false;
+            respawnOverlay.style.display = DisplayStyle.None;
         }
 
         private void UpdateMinimap()

@@ -31,5 +31,14 @@
             <ui:Label name="match-banner-subtitle" class="match-banner__subtitle" picking-mode="Ignore" />
         </ui:VisualElement>
 
+        <!-- Center respawn countdown; shown by HudController while the local ship is dead. The radial
+             pie is added inside respawn-ring by HudController. -->
+        <ui:VisualElement name="respawn-overlay" class="respawn-overlay" picking-mode="Ignore">
+            <ui:VisualElement name="respawn-ring" class="respawn-ring" picking-mode="Ignore">
+                <ui:Label name="respawn-seconds" class="respawn-ring__seconds" text="" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:Label name="respawn-label" class="respawn-label" text="Respawning" picking-mode="Ignore" />
+        </ui:VisualElement>
+
     </ui:VisualElement>
 </ui:UXML>
