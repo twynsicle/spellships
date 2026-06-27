@@ -53,7 +53,6 @@ namespace Spellships.Editor
             Ensure<MeshCollider>(terrain).sharedMesh = mesh;
 
             BuildWater(map);
-            DisableLegacyGround();
 
             // Persist the baked scene objects (WorldTerrain, WorldWater, the disabled
             // Ground) immediately. They exist only in the scene, not in the .mesh asset, so
@@ -262,16 +261,6 @@ namespace Spellships.Editor
             surface.scriptInteractions = true;
             surface.cpuEvaluateRipples = true;
             surface.timeMultiplier = 0.6f;
-        }
-
-        private static void DisableLegacyGround()
-        {
-            // The old flat ground plane sat at y=0 and would z-fight the new relief.
-            GameObject ground = GameObject.Find("Ground");
-            if (ground != null)
-            {
-                ground.SetActive(false);
-            }
         }
 
         private static GameObject FindOrCreate(string name)

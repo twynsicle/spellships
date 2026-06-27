@@ -69,11 +69,13 @@ sync with the code (see the sync rule in `CLAUDE.md`).
   not as walls), and the plateau carries **low rolling hills** — an additive,
   deterministic Perlin term (`ChannelFieldMath.HillElevation`) that fades in *inland* via
   an envelope, so the shore stays flat and only the interior undulates. The shore is a
-  sand→grass gradient baked into vertex colours and drawn by the `Spellships/TerrainShore`
-  shader (`MapLayout.shoreBlend` tunes the band width), alongside a flat `WorldWater`
-  plane. It's plain static scene geometry (no NetworkObject), and the bake saves the
-  scene; re-bake after editing the map. (`Spellships/Setup/Build World` re-creates the
-  data + wiring.)
+  sand→grass gradient baked into a top-down **albedo texture**
+  (`Assets/Generated/TerrainShoreAlbedo.png`, `MapLayout.shoreBlend` tunes the band width)
+  sampled by the mesh's planar world-XZ UVs on a stock **HDRP/Lit** material — HDRP/Lit can't
+  read vertex colour, so the blend is baked to a texture instead. `WorldWater` is no longer a
+  mesh plane but an **HDRP Water System** `WaterSurface` (see below). It's plain static scene
+  geometry (no NetworkObject), and the bake saves the scene; re-bake after editing the map.
+  (`Spellships/Setup/Build World` re-creates the data + wiring.)
 - **Land decoration is scattered edit-time** by `Spellships/Scatter Decoration`
   (`DecorationScatter`): a deterministic, seeded jittered-grid scatter of Quaternius props
   under a `WorldDecor` parent — tropical/pirate props (palms, rocks, barrels, bones, bound
@@ -90,6 +92,17 @@ sync with the code (see the sync rule in `CLAUDE.md`).
 - **Turrets** are per-team lane defences: a stationary `Structure` combatant with a
   `WeaponController`, **server-spawned** from `MapLayout.turrets` by `TurretPlacer`
   (friendly guard the south half, enemy the north), destructible like any combatant.
+- **Rendering is HDRP** (High Definition RP); the project moved off URP for the water.
+  `WorldWater` is an **HDRP Water System** `WaterSurface` (an infinite ocean at
+  `MapLayout.waterY`, so it fills every channel; banks rise above the waterline). Its swell is
+  slowed (`timeMultiplier`) for gentle bobbing, **Script Interactions** are on so gameplay can
+  read wave height, and **foam + deformation** are on so ship-wake decals show. A `Sky and Fog
+  Volume` (physically based sky + automatic exposure) and a directional **sun** light the scene.
+- **Water height for gameplay goes through `WaterProbe`** (`World/WaterProbe`), a thin wrapper
+  over HDRP's synchronous CPU query (`WaterSurface.ProjectPointOnWaterSurface`) with a flat
+  fallback. Ship bob, wake foam, and water-splash VFX all sample it — there's no separate
+  procedural wave model anymore. Projectile splash/detonation thresholds stay on the **flat**
+  `waterY` plane (waves don't change gameplay), only cosmetics ride the real surface.
 
 ## Networking model
 
@@ -172,9 +185,10 @@ Built on **Netcode for GameObjects** from day one:
 | `Ship/ChannelPushback` | Owner-only soft force keeping the ship in the water channels. |
 | `Ship/PushbackMath` | Pure push-back force curve (unit tested). |
 | `Ship/KeelMath` | Pure keel/lateral-grip velocity model — frame-rate-independently bleeds sideways skid so the hull tracks its heading (unit tested). |
-| `Ship/BobOnWater` | Visual-only buoyancy on the ship's `Visual` child: heave + pitch/roll sampled from `WaterWaves` at the ship's position so the bob rides the same swell the water shows; never touches physics or replication. |
-| `Ship/ShipWake` | Drives a foam-wake particle trail from the hull's actual world-space speed (reads its own transform delta, so it works on owner and remote peers); pins the foam to the water surface so it never floats up with an elevated hull root; on the player ship and the creeps; no networking or physics. |
-| `World/WaterWaves` | Pure shared water surface — a sum of directional sine waves giving height + normal at any world XZ/time. Mirrored in the `Spellships/Water` shader (shimmer + crest foam) and read by `BobOnWater` so the bob and the visible water agree (unit tested). |
+| `Ship/BobOnWater` | Visual-only buoyancy on the ship's `Visual` child: heave + pitch/roll sampled from the HDRP water surface via `WaterProbe` at the ship's position so the bob rides the swell the player sees; never touches physics or replication. |
+| `Ship/ShipWake` | Drives a foam-wake particle trail from the hull's actual world-space speed (reads its own transform delta, so it works on owner and remote peers); pins the foam to the real wave height (`WaterProbe`) so it rides the swell; on the player ship and the creeps; no networking or physics. |
+| `Ship/ShipWakeDecal` | Wake as an HDRP **Water Decal** (foam + deformation projected onto the surface behind the hull), strength scaled by speed; same transform-delta read as `ShipWake`, no networking. Dormant until a `WaterWakeDecal` material is assigned; intended to replace the particle `ShipWake` once wired + tuned. |
+| `World/WaterProbe` | Single access point for water height/normal: wraps HDRP's synchronous CPU query `WaterSurface.ProjectPointOnWaterSurface` (`SampleHeight`/`SampleDisplacement`/finite-difference `SampleNormal`) with a flat fallback; domain-reload-safe statics. Read by `BobOnWater`, `ShipWake`, and `ImpactVfxPool` (fallback path unit tested). |
 | `Ship/AbilityController` | Server-auth special abilities (keys 1-4) + slot-0 mirror; replicated per-slot timers; data-driven executors. |
 | `Ship/PlayerSpawnPoint` | Per-team scene marker for where a team's ships start; looked up by team (`ForTeam`), fans ships out by spawn slot. |
 | `Ship/ShipAgent` | Per-ship identity (replicated colour index + AI flag, staged before spawn); makes an AI ship inert (weapon / abilities / pushback off). |
@@ -226,11 +240,9 @@ Built on **Netcode for GameObjects** from day one:
 | `Core/Session/ScoreTally` | Pure scoring rules: which column a kill counts toward, the scoreboard-row actor (player / AI ship / creeps / towers), a per-row tally, and the results ranking (`CompareShipRank`: ships, then towers, then creeps) (unit tested, Core). |
 | `Core/Combat/CombatantKind` | Ship/Unit/Structure/Turret enum (drives targeting, the unit cap, minimap, scoring) (Core). |
 | `Core/Combat/CombatantId` | Blittable kill-attribution id — a real player (by client id), a team's creeps or towers (by team), or None; threaded through the damage chain (Core). |
-| `Editor/World/TerrainBaker` | Edit-time bake: relief mesh (gentle banks + rolling hills) with a vertex-colour shore + water plane; saves the scene (menu item). |
+| `Editor/World/TerrainBaker` | Edit-time bake: relief mesh (gentle banks + rolling hills) with planar UVs, a baked sand→grass **shore-albedo texture** on HDRP/Lit, and the `WorldWater` **HDRP `WaterSurface`** (foam/deformation/script-interactions on); saves the scene (menu item). |
 | `Editor/World/DecorationScatter` | Edit-time, seeded scatter of Quaternius decoration props (shore palms/clutter + inland trees/rocks) under `WorldDecor`; seated on the relief, clear of water/bases/turrets (menu item). |
 | `Editor/World/MinimapBaker` | Edit-time bake of the top-down **terrain image** for the minimap backdrop (`Spellships/Bake Minimap`): frames to the HUD's map extent and auto-assigns the PNG to `HudController`. Re-run after re-baking terrain. |
-| `Shaders/TerrainShore` | URP lit shader drawing the terrain's baked sand→grass vertex-colour gradient. |
-| `Shaders/Water` | Custom URP transparent **cel-shaded** low-poly water: depth-faded colour quantised into flat bands, the moving wave normal (shared with `WaterWaves`) stepped into facets, crisp white wave-crest + shoreline foam, fresnel + a hard sun glint. Depth-driven opacity — translucent at the shallow shore (gradual sand blend), opaque in the channel (so the hull shadow doesn't show twice). Degrades to a flat cel surface where the depth texture is off (mobile). |
 | `Editor/World/WorldSetup` | One-shot menu setup of the world's configs/prefabs/scene wiring. |
 | `Editor/World/MatchSetup` | Menu `Spellships/Setup/Build Match`: creates the `MatchConfig`, the scene `Match` NetworkObject (`MatchController`), and clears the Outpost prefab's `despawnOnDeath`. Run after Build World. |
 | `Editor/SessionSetup` | Menu `Spellships/Setup/Build Session`: creates `SessionConfig` and registers the four loop scenes (Bootstrap/Lobby/Game/Results) in the build settings. |
@@ -300,7 +312,7 @@ keeps its gameplay size).
 EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
 `ShipInput`, `HealthMath`, `ShieldMath`, `AbilityTimers`, `ArcMath`, `AimResolver`,
 `MinimapProjection`, `ChannelFieldMath`, `RouteFollowMath`, `PushbackMath`, `KeelMath`,
-`WaterWaves`, `MatchRules`, `TeamColors`, `ColorAssignment`, `RosterMath`,
+`WaterProbe` (fallback path), `MatchRules`, `TeamColors`, `ColorAssignment`, `RosterMath`,
 `CombatantId`, `PlayerName`, `ScoreTally`, `SeatPlanner`). Run with
 `/unity-test` (Editor closed) or the in-Editor test runner.
 
@@ -318,11 +330,18 @@ EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
   water spurt + brown wood splinters) and ship wakes (`ShipWake`) are in and fully local; the
   ParticleSystem looks are first-pass — rebuild via `Spellships/Setup/Build Impact VFX` and tune
   the prefabs. No SFX yet.
-- **Water** uses a custom stylised shader (`Spellships/Water`) with procedural waves + crest foam
-  shared with `WaterWaves` (so the ship bob rides the same swell); colour / foam / wave-strength
-  are first-pass to-taste values, and mobile needs depth + opaque textures on for foam/refraction
-  (off by default → flat fresnel fallback). Bob and wake amplitudes and the radial-burst arc
-  (`Ability_Pulse` speed/lifetime/pitch) are first-pass too.
+- **Water** is now HDRP's built-in **Water System** (`WorldWater` `WaterSurface`), not a custom
+  shader. Appearance (colour/scattering/foam), wave amplitude/`timeMultiplier`, and bob amplitudes
+  are first-pass to-taste values. Outstanding water work: the **ship wake decal**
+  (`ShipWakeDecal` + `WaterWakeDecal` material) is **not yet wired onto the Ship prefab or tuned**
+  (needs a Play-mode pass — wakes only read with a moving ship); the channels currently render as a
+  flat ocean rather than **flowing rivers** (a current/flow map from the lane polylines is a later
+  upgrade); and the radial-burst arc (`Ability_Pulse`) is first-pass.
+- **URP→HDRP migration is functionally complete but has loose ends**: the **URP package is still
+  installed** (removal is entangled with the leftover `SampleSceneProfile` Volume in Game and its
+  custom `OutlineVolumeComponent` — the **outline effect won't render under HDRP** without an
+  HDRP custom-pass reimplementation; decide whether to keep it before removing URP). Lobby/Results
+  scene lighting under HDRP, and the in-Editor authoring of any further water decals, are pending.
 - Promote ability hotkeys from raw `Keyboard` reads to dedicated input actions.
 - **Lobby → Game → Results loop is functional end-to-end** (lobby pick + host Start →
   roster-driven spawn with inert AI fill → kills attributed to the player, creep, or tower that
@@ -338,5 +357,4 @@ EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
 - Creep anti-stacking is **fixed lateral lane slots** + a light bounded **separation** (`RouteFollower`) —
   a wave fans across its lane and the two teams keep to opposite sides, but units don't truly path around
   arbitrary obstacles; a NavMesh/steering pass is a later upgrade.
-- Softer **vertex-blended shorelines** (the grass/sand seam is per-triangle currently).
 - Upgrades and a win/loss condition.
