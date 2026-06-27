@@ -7,7 +7,7 @@ namespace Spellships.World
     /// and exposes it to ships. Ships spawn from a prefab and so cannot serialize a
     /// scene reference to this object, so it is reached through a static instance. The
     /// instance is cleared on subsystem registration because static state survives
-    /// "Enter Play Mode" when domain reload is disabled (see CombatantRegistry).
+    /// "Enter Play Mode" when domain reload is disabled (see PlayerSpawnPoint).
     /// </summary>
     public sealed class ChannelFieldAuthority : MonoBehaviour
     {

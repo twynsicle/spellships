@@ -1,0 +1,38 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <ui:VisualElement name="results" class="results">
+        <Style src="Results.uss" />
+
+        <ui:Label name="title" text="Results" class="results__title" />
+
+        <!-- Two teams stacked top/bottom, each a table; data rows are built in ResultsController. -->
+        <ui:VisualElement name="body" class="results__body">
+            <ui:VisualElement class="team-table team-table--blue">
+                <ui:Label text="BLUE TEAM" class="team-table__title" />
+                <ui:VisualElement class="score-row score-row--head">
+                    <ui:VisualElement class="col col--spacer" />
+                    <ui:Label text="Player" class="col col--name" />
+                    <ui:Label text="Players" class="col col--stat" />
+                    <ui:Label text="Creeps" class="col col--stat" />
+                    <ui:Label text="Towers" class="col col--stat" />
+                    <ui:Label text="Deaths" class="col col--stat" />
+                </ui:VisualElement>
+                <ui:VisualElement name="blue-rows" class="team-table__rows" />
+            </ui:VisualElement>
+
+            <ui:VisualElement class="team-table team-table--red">
+                <ui:Label text="RED TEAM" class="team-table__title" />
+                <ui:VisualElement class="score-row score-row--head">
+                    <ui:VisualElement class="col col--spacer" />
+                    <ui:Label text="Player" class="col col--name" />
+                    <ui:Label text="Players" class="col col--stat" />
+                    <ui:Label text="Creeps" class="col col--stat" />
+                    <ui:Label text="Towers" class="col col--stat" />
+                    <ui:Label text="Deaths" class="col col--stat" />
+                </ui:VisualElement>
+                <ui:VisualElement name="red-rows" class="team-table__rows" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:Button name="replay" text="Replay" class="btn btn--start results__replay" />
+    </ui:VisualElement>
+</ui:UXML>

@@ -1,5 +1,6 @@
 using Spellships.Combat;
 using Spellships.Configs;
+using Spellships.Match;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -164,7 +165,7 @@ namespace Spellships.Enemies
             Vector2 push = Vector2.zero;
             float r2 = separationRadius * separationRadius;
 
-            System.Collections.Generic.IReadOnlyList<Combatant> combatants = CombatantRegistry.Combatants;
+            System.Collections.Generic.IReadOnlyList<Combatant> combatants = MatchController.Combatants;
             for (int i = 0; i < combatants.Count; i++)
             {
                 Combatant other = combatants[i];

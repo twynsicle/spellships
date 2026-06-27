@@ -1,6 +1,7 @@
 using Spellships.Combat;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Spellships.World
 {
@@ -73,7 +74,11 @@ namespace Spellships.World
 
                 GameObject turret = Instantiate(turretPrefab, position, Quaternion.identity);
                 turret.GetComponent<Combatant>().InitialTeam = site.team;
-                turret.GetComponent<NetworkObject>().Spawn();
+                // Keep the turret in the Game scene (this placer lives there) so it unloads with it on
+                // the transition to Results. These spawn at scene load, before the Game scene is made
+                // active, so Instantiate would otherwise drop them in Bootstrap; move + destroyWithScene.
+                SceneManager.MoveGameObjectToScene(turret, gameObject.scene);
+                turret.GetComponent<NetworkObject>().Spawn(destroyWithScene: true);
             }
 
             spawned = true;

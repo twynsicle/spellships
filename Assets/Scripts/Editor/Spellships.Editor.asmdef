@@ -3,6 +3,7 @@
     "rootNamespace": "Spellships.Editor",
     "references": [
         "Spellships",
+        "Spellships.Core",
         "Unity.Netcode.Runtime",
         "Unity.RenderPipelines.Universal.Runtime"
     ],

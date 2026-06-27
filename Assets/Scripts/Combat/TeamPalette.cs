@@ -1,19 +1,21 @@
+using Spellships.Session;
 using UnityEngine;
 
 namespace Spellships.Combat
 {
     /// <summary>
-    /// Canonical per-team display colours, shared by the in-world team accents
-    /// (<see cref="TeamColorAccent"/>) and the minimap blips (<c>UI.HudController</c>) so the two
-    /// never drift apart. The local player is always on the <see cref="Team.Friendly"/> team, so
-    /// "friendly" is the player's own colour.
+    /// Canonical team-identity colours (one blue, one red), shared by the minimap blips
+    /// (<c>UI.HudController</c>) and the non-ship team accents (<see cref="TeamColorAccent"/>) so the
+    /// two never drift. Sourced from <see cref="TeamColors"/> (the per-player palettes) so colours live
+    /// in one place. These are absolute team colours; which team counts as "us" is the HUD's call per
+    /// the local player's actual team, not an assumption that the local player is Friendly.
     /// </summary>
     public static class TeamPalette
     {
-        /// <summary>The local player's team (blue).</summary>
-        public static readonly Color Friendly = new Color(0.24f, 0.52f, 0.92f);
+        /// <summary>The Friendly team's identity colour (a representative blue from the shared palette).</summary>
+        public static readonly Color Friendly = TeamColors.ColorFor(Team.Friendly, 1);
 
-        /// <summary>The opposing team (red).</summary>
-        public static readonly Color Enemy = new Color(0.86f, 0.27f, 0.24f);
+        /// <summary>The Enemy team's identity colour (a representative red from the shared palette).</summary>
+        public static readonly Color Enemy = TeamColors.ColorFor(Team.Enemy, 2);
     }
 }

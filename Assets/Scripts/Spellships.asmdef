@@ -2,7 +2,9 @@
     "name": "Spellships",
     "rootNamespace": "Spellships",
     "references": [
+        "Spellships.Core",
         "Unity.Netcode.Runtime",
+        "Unity.Collections",
         "Unity.Cinemachine",
         "Unity.InputSystem",
         "UnityEngine.UI"

@@ -13,11 +13,16 @@ namespace Spellships.Combat
         [Tooltip("Maximum (and starting) health.")]
         [SerializeField] private float maxHealth = 100f;
 
+        [Tooltip("If false, this object survives reaching zero health — it still raises OnDied but " +
+            "isn't despawned, so a fallen base lingers as a husk through the end banner rather than " +
+            "popping out (the Game scene unloads for Results soon after). Bases set this false.")]
+        [SerializeField] private bool despawnOnDeath = true;
+
         /// <summary>Current health, written by the server and readable by all.</summary>
         public readonly NetworkVariable<float> Current = new NetworkVariable<float>();
 
-        /// <summary>Raised on the server when health reaches zero, before despawn.</summary>
-        public event Action<Health> OnDied;
+        /// <summary>Raised on the server when health reaches zero, before despawn; carries who killed it.</summary>
+        public event Action<Health, CombatantId> OnDied;
 
         // Server-only incoming-damage multiplier (1 = normal). The shield ability
         // sets this below 1 while active; see AbilityController.
@@ -44,8 +49,8 @@ namespace Spellships.Combat
             }
         }
 
-        /// <summary>Server-only. Applies damage and despawns this object on death.</summary>
-        public void TakeDamage(float amount)
+        /// <summary>Server-only. Applies damage from <paramref name="attacker"/>, despawning this object on death.</summary>
+        public void TakeDamage(float amount, CombatantId attacker)
         {
             if (!IsServer || HealthMath.IsDead(Current.Value))
             {
@@ -57,8 +62,8 @@ namespace Spellships.Combat
 
             if (HealthMath.IsDead(Current.Value))
             {
-                OnDied?.Invoke(this);
-                if (NetworkObject.IsSpawned)
+                OnDied?.Invoke(this, attacker);
+                if (despawnOnDeath && NetworkObject.IsSpawned)
                 {
                     NetworkObject.Despawn();
                 }

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Spellships.Combat;
 using Spellships.Configs;
+using Spellships.Match;
 using Spellships.World;
 using Unity.Netcode;
 using UnityEngine;
@@ -68,6 +69,13 @@ namespace Spellships.Enemies
                 return;
             }
 
+            // Creeps only push while a match is actually running.
+            MatchController match = MatchController.Instance;
+            if (match == null || match.Phase != MatchPhase.InProgress)
+            {
+                return;
+            }
+
             if (!schedule.Tick(Time.deltaTime) || CountAlive() >= config.maxAliveEnemies)
             {
                 return;
@@ -125,7 +133,7 @@ namespace Spellships.Enemies
             GameObject enemy = Instantiate(config.enemyPrefab, position, Quaternion.identity);
             enemy.GetComponent<Combatant>().InitialTeam = team; // staged; copied to the NetworkVariable on spawn
             enemy.GetComponent<RouteFollower>().AssignRoute(route, direction, map.waterY, lateralOffset);
-            enemy.GetComponent<NetworkObject>().Spawn();
+            enemy.GetComponent<NetworkObject>().Spawn(destroyWithScene: true);
         }
 
         /// <summary>Legacy ring spawn around the outpost, for scenes without a MapLayout.</summary>
@@ -134,7 +142,7 @@ namespace Spellships.Enemies
             Vector3 position = transform.position + RandomSpawnOffset();
             GameObject enemy = Instantiate(config.enemyPrefab, position, Quaternion.identity);
             enemy.GetComponent<Combatant>().InitialTeam = team; // staged; copied to the NetworkVariable on spawn
-            enemy.GetComponent<NetworkObject>().Spawn();
+            enemy.GetComponent<NetworkObject>().Spawn(destroyWithScene: true);
         }
 
         /// <summary>
@@ -149,7 +157,7 @@ namespace Spellships.Enemies
         /// </summary>
         private int CountAlive()
         {
-            IReadOnlyList<Combatant> combatants = CombatantRegistry.Combatants;
+            IReadOnlyList<Combatant> combatants = MatchController.Combatants;
             int count = 0;
             for (int i = 0; i < combatants.Count; i++)
             {

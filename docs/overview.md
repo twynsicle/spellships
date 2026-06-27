@@ -23,9 +23,9 @@ sync with the code (see the sync rule in `CLAUDE.md`).
   ADs **red** (`Team` enum, replicated per unit). **One outpost per team** is an
   assumed invariant: `OutpostSpawner` enforces its `maxAliveEnemies` cap by counting
   live units *per team* from `CombatantRegistry`, so two same-team outposts share one cap.
-- Players spawn next to the friendly outpost (`PlayerSpawnPoint` marker +
-  `ShipSpawnPlacer`), fanned out by a compact server-assigned spawn slot so
-  placement stays dense across reconnects (raw NGO client ids don't).
+- The server spawns the whole roster on Game load (`SeatPlanner` → `ShipSpawnService`):
+  one ship per seat at that team's `PlayerSpawnPoint` marker, empty seats filled with inert
+  AI. A seat's index within its team is its dense spawn slot (never the raw NGO client id).
 - A ship **weapon** that auto-targets the nearest **opposing-team** combatant in
   range and fires projectiles on a cooldown; projectiles pass through allies.
 - **Four special abilities** on keys **1-4** (HUD slots 1-4; slot 0 is the
@@ -40,8 +40,9 @@ sync with the code (see the sync rule in `CLAUDE.md`).
   `CombatantKind` (distinct from the outpost `Structure`) so creeps can skip it.
 - A **UI Toolkit HUD** (`Hud.uxml`/`Hud.uss`, driven by `HudController`): a bottom-right
   **minimap** — a baked top-down **terrain** backdrop overlaid with blips, where **player ships
-  are bright little boats that face their heading** (the local ship adds a **camera-angle cone**)
-  and creeps/towers/outposts are **paler dots** — five **ability icons** with radial cooldown /
+  are little boats in their own colour that face their heading** (the local ship adds a
+  **camera-angle cone**), rotated so the local player's base is always at the bottom; and
+  creeps/towers/outposts are **paler dots** — five **ability icons** with radial cooldown /
   active-effect sweeps, a bottom-left **speed** value + bar, and a center **crosshair** for aiming
   abilities.
 - AD units (**creeps**) spawn in **waves** from a **fixed point on each lane** — a burst of pulses
@@ -92,10 +93,29 @@ sync with the code (see the sync rule in `CLAUDE.md`).
 
 ## Networking model
 
-Built on **Netcode for GameObjects** from day one, but with no lobby:
+Built on **Netcode for GameObjects** from day one:
 
-- **Auto-host on Play** — `GameBootstrap` calls `StartHost()` when the scene
-  loads, so a single player "just works" (host = server + local client).
+- **Scene-based session loop** — the game spans four scenes: **Bootstrap** (the
+  persistent `NetworkManager` + `SessionManager`; the only scene that auto-hosts),
+  **Lobby**, **Game** (world/outposts/turrets/HUD/`Match`), and **Results**.
+  `GameBootstrap` starts the host in Bootstrap, then hands off to `SessionManager`,
+  which drives the **Lobby → Game → Results → Lobby** loop via NGO networked scene loads:
+  each content scene loads **additively over the persistent Bootstrap scene**, and the
+  previous content scene is then unloaded — taking its NetworkObjects with it (every match spawn
+  uses `destroyWithScene`, so creeps, projectiles, and turrets clear on the way to Results, not just
+  the static world geometry). Bootstrap (NetworkManager + Session) is never unloaded, so the
+  persistent objects survive every transition (a `LoadSceneMode.Single` load tears them down
+  intermittently, even when `DontDestroyOnLoad`) and each Game load is a genuinely fresh match
+  (host = server + local client).
+- **Lobby roster** — the persistent `SessionManager` holds a `NetworkList<PlayerSlot>` (one
+  seat per real player: name, team, colour, ready). Players change their own seat through
+  server RPCs, which the server validates: a **non-empty name** (`PlayerName`), **at most three
+  per team** (`RosterMath.TeamHasRoom` — so a full team, or a stale persisted choice that would
+  overfill one, is refused and the player keeps their auto-assigned seat), and **per-team colour
+  uniqueness** (`ColorAssignment`) so no two teammates share a colour. The lobby greys a full
+  team's Join button and any taken colour swatch to match. The host's Start loads the Game. The
+  roster persists across the loop; the local player's choices also persist across app restarts
+  (`LocalPlayerPrefs`).
 - **Ship movement is owner-authoritative**: the owning client drives its
   Rigidbody locally and replicates via an owner-authoritative
   `ClientNetworkTransform` (zero input lag, no reconciliation).
@@ -121,10 +141,12 @@ Built on **Netcode for GameObjects** from day one, but with no lobby:
 
 ## How to run
 
-- **Solo**: press **Play** — you host automatically and your ship spawns. Steer the
-  hull with **WASD** and aim the camera/crosshair with the **mouse** (the cursor is
-  locked for turret-style aiming; press **Esc** to release it in the Editor). Drive
-  toward an outpost to bring enemies into weapon range.
+- **Solo**: open **`Assets/Scenes/Bootstrap.unity`** and press **Play** — you host
+  automatically and land in the **Lobby**, where you pick a name, a team (Blue/Red), and a
+  unique colour, then press **Start Game**. Once in a match, steer the hull with **WASD** and
+  aim the camera/crosshair with the **mouse** (the cursor is locked for turret-style aiming;
+  press **Esc** to release it in the Editor). Drive toward an outpost to bring enemies into
+  weapon range.
 - **Multiplayer**: use the **Multiplayer Play Mode** package to add virtual
   players (the MPPM auto-join branch is still a TODO in `GameBootstrap`).
 - `Attack` is bound in the input asset but intentionally **unused** — auto-attack
@@ -135,7 +157,10 @@ Built on **Netcode for GameObjects** from day one, but with no lobby:
 
 | Script | Role |
 | --- | --- |
-| `Networking/GameBootstrap` | Auto-starts Host on Play (no lobby). |
+| `Networking/GameBootstrap` | In Bootstrap: the main editor (and a build) starts Host then hands off to `SessionManager` to load the lobby; extra Multiplayer-Play-Mode instances start as clients and connect to it (`CurrentPlayer.IsMainEditor`). |
+| `Networking/SessionManager` | Persistent, server-authoritative session: owns the replicated `SessionPhase`, the `NetworkList<PlayerSlot>` lobby roster (seat-change RPCs with per-team colour uniqueness), and the `NetworkList<ScoreEntry>` match scoreboard (a row per ship — real or AI — plus per-team creeps/towers; `CreditKill`/`CreditShipDeath` per death, reset each Game load); drives the Lobby → Game → Results loop via NGO networked scene loads and survives them (`DontDestroyOnLoad`). `RespawnSeat` respawns a dead ship into its seat. Host `StartGameRpc` / `RequestReplayRpc` step the loop. |
+| `Networking/PlayerSlot` | One replicated lobby seat (client id, name, team, colour index, ready, isAI); blittable + `IEquatable` for the roster NetworkList. |
+| `Networking/ScoreEntry` | One replicated scoreboard row — players/creeps/towers destroyed plus deaths, for one actor: a ship (a real player by client id, or an AI fill by team + colour) or a whole team's creeps/towers; blittable + `IEquatable` for the scores NetworkList. |
 | `Networking/ClientNetworkTransform` | Owner-authoritative `NetworkTransform` for the ship. |
 | `Ship/ShipInput` | Pure Move-vector → throttle/turn mapping + input reader. |
 | `Ship/ShipMovementController` | Owner-side Rigidbody tank steering; applies keel lateral-grip (`KeelMath`) so the hull tracks its heading instead of skidding; applies the speed-boost multiplier; exposes speed for the HUD. |
@@ -146,16 +171,16 @@ Built on **Netcode for GameObjects** from day one, but with no lobby:
 | `Ship/ShipWake` | Drives a foam-wake particle trail from the hull's actual world-space speed (reads its own transform delta, so it works on owner and remote peers); pins the foam to the water surface so it never floats up with an elevated hull root; on the player ship and the creeps; no networking or physics. |
 | `World/WaterWaves` | Pure shared water surface — a sum of directional sine waves giving height + normal at any world XZ/time. Mirrored in the `Spellships/Water` shader (shimmer + crest foam) and read by `BobOnWater` so the bob and the visible water agree (unit tested). |
 | `Ship/AbilityController` | Server-auth special abilities (keys 1-4) + slot-0 mirror; replicated per-slot timers; data-driven executors. |
-| `Ship/PlayerSpawnPoint` | Scene marker for where player ships start. |
-| `Ship/ShipSpawnPlacer` | Moves the owner's ship to the spawn point on spawn, fanned out by its server-assigned slot. |
-| `Ship/SpawnSlotAllocator` | Server-side pool of compact, reusable spawn slots (NGO client ids aren't dense). |
+| `Ship/PlayerSpawnPoint` | Per-team scene marker for where a team's ships start; looked up by team (`ForTeam`), fans ships out by spawn slot. |
+| `Ship/ShipAgent` | Per-ship identity (replicated colour index + AI flag, staged before spawn); makes an AI ship inert (weapon / abilities / pushback off). |
+| `Ship/ShipSpawnService` | Server-only: turns a `SeatPlanner` plan into spawned ships, placed server-side and owned by the seat's player (or server-owned for AI). |
 | `CameraRig/ShipAimCamera` | Mouse-aimed third-person turret camera; orbits the ship independent of its heading, crosshair drives ability aim. |
 | `CameraRig/LocalCameraRig` | Owner-side hook that hands the local ship to the scene's `ShipAimCamera`. |
 | `Combat/Team` | Friendly/Enemy enum used by targeting and unit colors. |
 | `Combat/Combatant` | Single team identity + `CombatantKind` (ship/unit/structure[outpost]/turret) for anything damageable; registers with `CombatantRegistry`. |
-| `Combat/CombatantRegistry` | List of live combatants on every peer — server scans it for targeting, clients for the minimap. |
+| `Combat/CombatantRegistry` | List of live combatants on every peer (server scans it for targeting, clients for the minimap); an instance **owned by `MatchController`** (reached via `MatchController.Combatants`), so its lifetime is the match's rather than static. |
 | `Combat/DamageResolver` | Shared server hit/AoE resolution: damages any opposing-team `Combatant`. |
-| `Combat/Health` | Networked health; server-only damage (+ shield multiplier) + despawn. |
+| `Combat/Health` | Networked health; server-only damage (+ shield multiplier). `TakeDamage`/`OnDied` carry the attacking `CombatantId` for kill attribution. Despawns on death unless `despawnOnDeath` is off — bases keep it off so a fallen base lingers as a husk through the end banner. |
 | `Combat/HealthMath` | Pure clamp/death helper (unit tested). |
 | `Combat/ShieldMath` | Pure damage-mitigation helper (unit tested). |
 | `Combat/AbilityTimers` | Pure Ready/Active/Cooling slot timer; blittable for replication (unit tested). |
@@ -166,27 +191,44 @@ Built on **Netcode for GameObjects** from day one, but with no lobby:
 | `Combat/Projectile` | Server-spawned straight projectile (small black cannonball); damages the first opposing combatant hit, but passes through turrets when fired by a creep. Optional per-instance bullet-drop (gravity + despawn at the water plane) lets the radial burst's pellets arc into the sea; the server tags what it hit (`ImpactKind`) so a water spurt plays on a sea landing and wood splinters on a hull hit. |
 | `Combat/ArtilleryProjectile` | Server-spawned arcing shell; AoE blast on impact. Sails through scenery (incl. the seabed collider) and detonates on the water plane (a plume) or an enemy hull (splinters), tagged via `ImpactKind`. |
 | `Combat/ImpactVfxPool` | Client-local pools of cosmetic impact effects keyed by `ImpactKind` — an upward water spurt where a shell lands in the sea, brown wood splinters fired along the shot's direction where it hits a hull. Played off the replicated despawn (no NetworkObject or RPC); a domain-reload-safe singleton on `WorldRoot`, pools sized past a full radial burst. |
-| `Combat/TeamColorAccent` | Tints a combatant's team-accent material slots (boat **sail**, building **roof**/**flags**) by `Combatant` team via a per-slot `MaterialPropertyBlock` (colours from `TeamPalette`); accent slots matched by material name (empty list = whole model). On Enemy/Outpost/Turret. |
-| `Combat/TeamPalette` | Canonical per-team display colours (friendly **blue**, enemy **red**), shared by `TeamColorAccent` and the minimap blips so the two never drift. |
+| `Combat/TeamColorAccent` | Tints a combatant's team-accent material slots via a per-slot `MaterialPropertyBlock`; accent slots matched by material name (empty list = whole model). Ships wear their per-player palette colour (`ShipAgent.ColorIndex` → `TeamColors`); creeps/buildings wear the flat team tint (`TeamPalette`). On Ship/Enemy/Outpost/Turret. |
+| `Combat/TeamPalette` | Canonical team-identity colours (blue / red), sourced from `TeamColors` and shared by the non-ship accents and the minimap blips. Absolute colours; the HUD decides which team is "us" per the local player. |
 | `Enemies/RouteFollower` | Server-only: marches a creep along its assigned lane, turning to face its travel direction (so enemy units, who walk it in reverse, lead with the bow); halts while its `WeaponController` has a target in range (stops for creeps/ships/outposts, never towers) and resumes when clear. Each unit tracks a **fixed lateral slot** off the centerline (assigned at spawn), travelling its own parallel sub-lane, so a wave fans into a band across the lane instead of funnelling single-file onto the centerline — seeking the bare waypoint would snap every unit onto the centre and collapse the spread. The slot's sign is the travel-perpendicular, so the two teams ride opposite sides and meet down the middle. A light bounded separation keeps units sharing a slot from stacking nose-to-tail; facing comes from the stable lane-segment direction (no weaving or flipping). |
 | `Enemies/RouteFollowMath` | Pure waypoint-advance / lane-direction math (unit tested). |
 | `Enemies/SpawnGroupTimer` | Pure wave-cadence timer: a burst of pulses spaced apart, then a longer gap before the next group (unit tested). |
 | `Enemies/OutpostSpawner` | Server-only wave spawner for its team (`SpawnGroupTimer`): each pulse releases one unit on **every** lane, each given a random lateral slot (used for both its spawn position and its `RouteFollower` offset) so the wave starts already fanned across the lane; capped per team as a safety ceiling. |
-| `UI/HudController` | Drives the UI Toolkit HUD: minimap (terrain backdrop + ship boat-markers with a local camera cone + paler unit/structure dots), ability cooldown sweeps, speed bar, crosshair. |
+| `UI/HudController` | Drives the UI Toolkit HUD: minimap (terrain backdrop + ship boat-markers in each ship's true colour with a local camera cone + paler unit/structure dots; rotated so the local player's base is at the bottom), ability cooldown sweeps, speed bar, crosshair. Banner + minimap orientation key off the local player's team (`SessionManager` roster). |
 | `UI/RadialCooldown` | Custom `VisualElement` drawing a radial cooldown/effect sweep via `Painter2D`. |
 | `UI/MinimapProjection` | Pure world-XZ → normalized minimap projection over a per-axis rectangle, so the frame matches the map's shape (unit tested). |
 | `UI/MinimapShipMarker` | `Painter2D` minimap marker: a boat that points the ship's heading, plus a camera-angle cone for the local ship. |
+| `UI/LobbyController` | Drives the lobby screen: two team columns from the roster, name/team/colour pickers (taken colours and full teams grey out), host-only Start; all changes go through `SessionManager` RPCs. |
+| `UI/LocalPlayerPrefs` | Persists the local player's name/team/colour across app restarts (PlayerPrefs); sent to the server on lobby entry. |
+| `UI/ResultsController` | Drives the Results screen: a full-screen scoreboard with the two teams stacked as tables — ship rows (real players joined to the roster, AI fill named `[AI] {colour}`) ranked by enemy ships killed (ties: towers then creeps), then per-team creeps/towers and a totals row, with a Deaths column and the local player's row highlighted — from the replicated `Scores`/`Roster`, a winner title, and a host-only Replay → lobby (bottom-right). |
 | `Input/InputSystem_Actions` | Generated input wrapper (lives here so it shares the `Spellships` assembly). |
 | `World/MapLayout` | Authored source of truth: lanes, relief params, bases, turret sites. |
 | `World/ChannelField` / `ChannelFieldMath` | Channel signed-distance field + pure relief/geometry math, incl. `HillElevation` (additive inland Perlin hills) (unit tested). |
 | `World/ChannelFieldAuthority` | Scene holder that builds the `ChannelField` and exposes it to ships. |
-| `World/TurretPlacer` | Server-spawns turrets from `MapLayout` on server start. |
+| `World/TurretPlacer` | Server-spawns turrets from `MapLayout` on server start, into the Game scene (`destroyWithScene`) so they clear on the Results transition. |
+| `Match/MatchController` | Server-authoritative match lifecycle and the session-scoped owner of `CombatantRegistry`. Scene NetworkObject with a static `Instance` (like `ChannelFieldAuthority`); replicates `MatchPhase` + the winning `Team`. Reports every combatant death to `SessionManager.CreditKill` (attributed via `CombatantId`); a dead ship's death is tallied (`CreditShipDeath`) and its seat respawned after `MatchConfig.respawnDelay`. When a base (outpost) falls the other team wins and, after `MatchConfig.restartDelay` (the end-banner duration), hands off to `SessionManager` to load Results — no in-place restart. Gates `OutpostSpawner` and respawns to `InProgress`. |
+| `Match/MatchPhase` | WaitingForPlayers → InProgress → Ended enum, replicated to every peer for the HUD (Core). |
+| `Match/MatchRules` | Pure win resolution — the team whose base still stands (unit tested, Core). |
+| `Core/Session/SessionPhase` | Lobby → InGame → Results enum, replicated by `SessionManager` (Core). |
+| `Core/Session/TeamColors` | Per-team ship colour palettes (3 each); `ColorFor(team, index)` (Core). |
+| `Core/Session/ColorAssignment` | Pure per-team colour-uniqueness resolution (unit tested, Core). |
+| `Core/Session/RosterMath` | Pure roster maths: AI-fill counts, default-team choice, and team-capacity check (unit tested, Core). |
+| `Core/Session/PlayerName` | Pure display-name validation: trim, length cap, reject blank (unit tested, Core). |
+| `Core/Session/SeatPlanner` | Pure match seating: roster → per-team seats, real players first then inert AI fill, colours unique (unit tested, Core). |
+| `Core/Session/ScoreTally` | Pure scoring rules: which column a kill counts toward, the scoreboard-row actor (player / AI ship / creeps / towers), a per-row tally, and the results ranking (`CompareShipRank`: ships, then towers, then creeps) (unit tested, Core). |
+| `Core/Combat/CombatantKind` | Ship/Unit/Structure/Turret enum (drives targeting, the unit cap, minimap, scoring) (Core). |
+| `Core/Combat/CombatantId` | Blittable kill-attribution id — a real player (by client id), a team's creeps or towers (by team), or None; threaded through the damage chain (Core). |
 | `Editor/World/TerrainBaker` | Edit-time bake: relief mesh (gentle banks + rolling hills) with a vertex-colour shore + water plane; saves the scene (menu item). |
 | `Editor/World/DecorationScatter` | Edit-time, seeded scatter of Quaternius decoration props (shore palms/clutter + inland trees/rocks) under `WorldDecor`; seated on the relief, clear of water/bases/turrets (menu item). |
 | `Editor/World/MinimapBaker` | Edit-time bake of the top-down **terrain image** for the minimap backdrop (`Spellships/Bake Minimap`): frames to the HUD's map extent and auto-assigns the PNG to `HudController`. Re-run after re-baking terrain. |
 | `Shaders/TerrainShore` | URP lit shader drawing the terrain's baked sand→grass vertex-colour gradient. |
 | `Shaders/Water` | Custom URP transparent **cel-shaded** low-poly water: depth-faded colour quantised into flat bands, the moving wave normal (shared with `WaterWaves`) stepped into facets, crisp white wave-crest + shoreline foam, fresnel + a hard sun glint. Depth-driven opacity — translucent at the shallow shore (gradual sand blend), opaque in the channel (so the hull shadow doesn't show twice). Degrades to a flat cel surface where the depth texture is off (mobile). |
 | `Editor/World/WorldSetup` | One-shot menu setup of the world's configs/prefabs/scene wiring. |
+| `Editor/World/MatchSetup` | Menu `Spellships/Setup/Build Match`: creates the `MatchConfig`, the scene `Match` NetworkObject (`MatchController`), and clears the Outpost prefab's `despawnOnDeath`. Run after Build World. |
+| `Editor/SessionSetup` | Menu `Spellships/Setup/Build Session`: creates `SessionConfig` and registers the four loop scenes (Bootstrap/Lobby/Game/Results) in the build settings. |
 | `Editor/ArtSetup` | Menu `Spellships/Setup/Apply Quaternius Art`: swaps the placeholder primitives on the combatant prefabs for the Quaternius models (each a uniformly scaled `Visual` child; folds the old root scale onto the collider; binds the pirate atlas). Re-runnable; the per-model scale/yaw/offset table is the place to tune placement. |
 | `Editor/VfxSetup` | Menu `Spellships/Setup/Build Impact VFX`: builds the soft particle sprite, the water-spurt/wood-hit particle materials, and their ParticleSystem prefabs from code. Re-runnable and **GUID-stable** (modifies assets in place, never delete+recreate) so dependents like the wakes don't break to magenta. |
 | `Core/RequireReference` | Helper: fail loud + disable a component when a required serialized reference is unassigned. |
@@ -204,6 +246,10 @@ All tuning lives in ScriptableObjects, editable in the Inspector:
   (safety cap), and fallback ring radii (used only in scenes with no MapLayout).
 - `UnitConfig` — creep move speed (when it halts to fight is now driven by its weapon's range).
 - `PushbackConfig` — soft push-back start distance, force gain, and max force.
+- `MatchConfig` — `restartDelay` (seconds the Victory/Defeat end banner shows before the server
+  hands off to Results) and `respawnDelay` (seconds before a dead ship's seat respawns).
+- `SessionConfig` — the session loop's scene names, the default player name, and
+  players-per-team (3; empty seats fill with AI).
 - `MapLayout` — the world's lanes (centerlines + width), relief params (water level,
   channel depth, land height, bank width, rolling-hill height/frequency/inland ramp/offset),
   shore colours, base positions, turret sites, and decoration scatter params (spacing, shore
@@ -220,14 +266,19 @@ All tuning lives in ScriptableObjects, editable in the Inspector:
 prefabs. **Every combatant carries a `Combatant` + `Health`**: the Ship (kind `Ship`,
 + `AbilityController` + `ChannelPushback`), the Enemy (kind `Unit`, + `WeaponController`
 + `RouteFollower`), the Turret (kind `Turret`, + `WeaponController`), and the Outpost
-(kind `Structure`). The two outposts are placed in the scene (`Outpost_Friendly` bottom,
+(kind `Structure`, with `Health.despawnOnDeath` off so a destroyed base lingers as a husk
+through the end banner). The two outposts are placed in the scene (`Outpost_Friendly` bottom,
 `Outpost_Enemy` top), repositioned to the lane mouths and given the `MapLayout` so they
 spawn onto lanes; a `WorldRoot` object carries `ChannelFieldAuthority` + `TurretPlacer` +
 `ImpactVfxPool` (the local impact-VFX pools, fed the `WaterSplash` and `WoodHit` ParticleSystem
-prefabs). The ship's `Visual` child carries `BobOnWater`; a `Wake` child carries `ShipWake` + a
+prefabs), and a scene `Match` NetworkObject carries `MatchController` (the match lifecycle +
+combatant registry). The ship's `Visual` child carries `BobOnWater`; a `Wake` child carries `ShipWake` + a
 foam particle system (the Enemy creep prefab carries a smaller `Wake` too).
 The HUD lives on a `UIDocument` GameObject (with `HudController` + a `PanelSettings`)
-sourcing `Assets/UI/Hud.uxml`. The scene is `Assets/Scenes/SampleScene.unity`.
+sourcing `Assets/UI/Hud.uxml`. These gameplay objects live in **`Assets/Scenes/Game.unity`**;
+the persistent `NetworkManager` + `Session` (`SessionManager`) live in
+**`Assets/Scenes/Bootstrap.unity`**, with the **Lobby** screen (a `UIDocument` + `LobbyController`,
+`Assets/UI/Lobby.uxml`) and a still-placeholder **Results** scene alongside.
 
 Each combatant's **visible mesh is a Quaternius low-poly model** (CC0, under
 `Assets/Art/Quaternius/`) parented as a `Visual` child — the Ship a pirate galleon
@@ -244,7 +295,8 @@ keeps its gameplay size).
 EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
 `ShipInput`, `HealthMath`, `ShieldMath`, `AbilityTimers`, `ArcMath`, `AimResolver`,
 `MinimapProjection`, `ChannelFieldMath`, `RouteFollowMath`, `PushbackMath`, `KeelMath`,
-`WaterWaves`). Run with
+`WaterWaves`, `MatchRules`, `TeamColors`, `ColorAssignment`, `RosterMath`,
+`CombatantId`, `PlayerName`, `ScoreTally`, `SeatPlanner`). Run with
 `/unity-test` (Editor closed) or the in-Editor test runner.
 
 ## Not done yet (needs a human / future work)
@@ -267,9 +319,15 @@ EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
   (off by default → flat fresnel fallback). Bob and wake amplitudes and the radial-burst arc
   (`Ability_Pulse` speed/lifetime/pitch) are first-pass too.
 - Promote ability hotkeys from raw `Keyboard` reads to dedicated input actions.
-- Cross-team **player** assignment (the ability damage path is PvP-ready, but all
-  players currently spawn Friendly, so ships don't yet damage each other).
-- MPPM auto client/host role selection.
+- **Lobby → Game → Results loop is functional end-to-end** (lobby pick + host Start →
+  roster-driven spawn with inert AI fill → kills attributed to the player, creep, or tower that
+  dealt them → dead ships respawn after a delay → base falls → a full-screen Results scoreboard
+  (player + AI ship rows ranked by ships killed, per-team creeps/towers, kills and deaths) → host
+  Replay → lobby; MPPM-testable). Remaining is polish: lobby **visual design**, real **AI
+  behaviour** (fill ships are inert but now respawn), a respawn/death-cam **UI** for the dead
+  window, handling **>6 players** (spectators), and
+  the per-ship colour reads muddy on the single-atlas hull (a dedicated accent surface would be
+  cleaner).
 - Game-feel tuning of the new world: push-back force curve (`PushbackConfig`), creep
   speed / lane pacing (`UnitConfig`), turret range/damage balance, base ergonomics
   (spawn harbour, ship fan direction), and exact lane shapes/scale (`MapLayout`).

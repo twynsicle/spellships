@@ -1,0 +1,169 @@
+/* Spellships lobby — UI Toolkit styles (BEM, mirroring Hud.uss conventions).
+   A full-screen opaque panel: title, two team roster columns, and the local
+   player's controls. Roster rows and colour swatches are built in code. */
+
+.lobby {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    align-items: center;
+    background-color: rgba(8, 14, 22, 0.95);
+}
+
+.lobby__title {
+    font-size: 48px;
+    -unity-font-style: bold;
+    color: rgb(235, 240, 245);
+    margin-top: 36px;
+    margin-bottom: 18px;
+}
+
+/* --- Team columns --- */
+.columns {
+    flex-direction: row;
+    justify-content: center;
+}
+
+.team-col {
+    width: 240px;
+    margin-left: 12px;
+    margin-right: 12px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    padding-left: 8px;
+    padding-right: 8px;
+    border-radius: 8px;
+    border-width: 2px;
+    background-color: rgba(20, 28, 38, 0.85);
+}
+
+.team-col--blue {
+    border-color: rgb(61, 133, 235);
+}
+
+.team-col--red {
+    border-color: rgb(219, 69, 61);
+}
+
+.team-col__header {
+    font-size: 22px;
+    -unity-font-style: bold;
+    color: rgb(225, 230, 235);
+    -unity-text-align: middle-center;
+    margin-bottom: 8px;
+}
+
+.team-col__list {
+    min-height: 168px;
+}
+
+/* --- A roster row (built in code) --- */
+.roster-row {
+    flex-direction: row;
+    align-items: center;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    padding-left: 6px;
+    padding-right: 6px;
+    margin-bottom: 4px;
+    border-radius: 4px;
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+.roster-row__swatch {
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    margin-right: 8px;
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+.roster-row__name {
+    flex-grow: 1;
+    font-size: 15px;
+    color: rgb(225, 230, 235);
+}
+
+.roster-row__ready {
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: rgb(120, 220, 130);
+}
+
+/* --- Local controls --- */
+.controls {
+    margin-top: 22px;
+    width: 504px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+    padding-left: 12px;
+    padding-right: 12px;
+    border-radius: 8px;
+    background-color: rgba(20, 28, 38, 0.85);
+}
+
+.controls__name {
+    margin-bottom: 8px;
+}
+
+/* The built-in field label is dark by default and vanishes on the dark panel; lighten it. */
+.controls__name .unity-base-field__label {
+    color: rgb(210, 216, 222);
+    min-width: 48px;
+}
+
+.controls__row {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 8px;
+}
+
+.controls__label {
+    color: rgb(200, 206, 212);
+    font-size: 14px;
+    margin-right: 10px;
+}
+
+.swatches {
+    flex-direction: row;
+}
+
+.swatch {
+    width: 34px;
+    height: 34px;
+    margin-right: 8px;
+    border-radius: 6px;
+    border-width: 2px;
+    border-color: rgba(255, 255, 255, 0.25);
+}
+
+.swatch--selected {
+    border-color: rgb(255, 255, 255);
+}
+
+.swatch--taken {
+    opacity: 0.25;
+}
+
+.btn {
+    margin-right: 8px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+    padding-left: 14px;
+    padding-right: 14px;
+    font-size: 15px;
+    border-radius: 6px;
+}
+
+.btn:disabled {
+    opacity: 0.35;
+}
+
+.btn--start {
+    -unity-font-style: bold;
+    background-color: rgb(46, 120, 64);
+    color: rgb(240, 245, 240);
+}

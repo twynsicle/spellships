@@ -1,5 +1,6 @@
 using System;
 using Spellships.Configs;
+using Spellships.Match;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -89,7 +90,7 @@ namespace Spellships.Combat
         {
             return NearestTargetFinder.FindNearest(
                 transform.position,
-                CombatantRegistry.Combatants,
+                MatchController.Combatants,
                 config.range,
                 positionOf,
                 isHostile);
@@ -101,10 +102,10 @@ namespace Spellships.Combat
             Vector3 direction = (target.transform.position - origin).normalized;
 
             GameObject projectile = Instantiate(config.projectilePrefab, origin, Quaternion.LookRotation(direction));
-            projectile.GetComponent<NetworkObject>().Spawn();
+            projectile.GetComponent<NetworkObject>().Spawn(destroyWithScene: true);
             projectile.GetComponent<Projectile>().Initialize(
                 direction, config.projectileSpeed, config.damage, config.projectileLifetime,
-                combatant.Team.Value, !config.targetTurrets);
+                combatant.Team.Value, combatant.CombatantId, !config.targetTurrets);
         }
     }
 }

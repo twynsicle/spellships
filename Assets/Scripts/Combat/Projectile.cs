@@ -19,6 +19,7 @@ namespace Spellships.Combat
         private float lifetime;
         private float age;
         private Team firedBy;
+        private CombatantId attacker;
         private bool ignoreTurrets;
         private bool dropEnabled;
         private float splashY;
@@ -40,11 +41,12 @@ namespace Spellships.Combat
         /// into the sea instead of flying flat and vanishing.</param>
         /// <param name="splashPlaneY">World Y the descending shell despawns at (the water
         /// surface). Only used when <paramref name="useGravity"/> is true.</param>
-        public void Initialize(Vector3 direction, float speed, float damageAmount, float lifetimeSeconds, Team team, bool passThroughTurrets = false, bool useGravity = false, float splashPlaneY = 0f)
+        public void Initialize(Vector3 direction, float speed, float damageAmount, float lifetimeSeconds, Team team, CombatantId firedByCombatant, bool passThroughTurrets = false, bool useGravity = false, float splashPlaneY = 0f)
         {
             damage = damageAmount;
             lifetime = lifetimeSeconds;
             firedBy = team;
+            attacker = firedByCombatant;
             ignoreTurrets = passThroughTurrets;
             dropEnabled = useGravity;
             splashY = splashPlaneY;
@@ -104,7 +106,7 @@ namespace Spellships.Combat
                 }
             }
 
-            if (!DamageResolver.TryDamage(other, firedBy, damage))
+            if (!DamageResolver.TryDamage(other, firedBy, damage, attacker))
             {
                 return; // pass through allies and non-combatants
             }

@@ -1,23 +1,9 @@
+using Spellships.Match;
 using Unity.Netcode;
 using UnityEngine;
 
 namespace Spellships.Combat
 {
-    /// <summary>
-    /// How a combatant participates in the battle. Drives minimap blip styling, the
-    /// outpost's per-team unit cap (which counts only <see cref="Unit"/>s), and target
-    /// selection — creeps deliberately skip <see cref="Turret"/>s, so a tower is its own
-    /// kind, distinct from the outpost <see cref="Structure"/>. Append-only: the values
-    /// are serialized by index on prefabs/scene objects.
-    /// </summary>
-    public enum CombatantKind
-    {
-        Ship,
-        Unit,
-        Structure,
-        Turret
-    }
-
     /// <summary>
     /// The single source of team identity for anything that can fight or be damaged
     /// — player ships, AD units, and outposts. One component answers "what side is
@@ -44,6 +30,14 @@ namespace Spellships.Combat
         /// <summary>What kind of combatant this is (ship/unit/structure).</summary>
         public CombatantKind Kind => kind;
 
+        /// <summary>
+        /// Who to credit for kills this combatant deals. Player ships get a client-specific id from
+        /// ShipAgent; creeps and turrets self-assign their team's creep/tower id on spawn; inert AI
+        /// ships and bases stay <see cref="CombatantId.None"/>. Threaded into the projectiles it fires
+        /// so a kill is attributed by value, never via a live reference.
+        /// </summary>
+        public CombatantId CombatantId { get; set; } = CombatantId.None;
+
         /// <summary>The health this combatant's damage lands on (cached in Awake).</summary>
         public Health Health { get; private set; }
 
@@ -68,16 +62,28 @@ namespace Spellships.Combat
             if (IsServer)
             {
                 Team.Value = initialTeam;
+
+                // Self-assign a kill-attribution id for the AI combatants that fight, so their kills
+                // credit their team's creep/tower tally. Player ships get a client-specific id from
+                // ShipAgent (staged before Spawn); structures (bases) never attack, so they stay None.
+                if (kind == CombatantKind.Unit)
+                {
+                    CombatantId = CombatantId.Creep(initialTeam);
+                }
+                else if (kind == CombatantKind.Turret)
+                {
+                    CombatantId = CombatantId.Tower(initialTeam);
+                }
             }
 
             // Register on every peer: the server scans this for targeting, each
             // client scans it for the minimap.
-            CombatantRegistry.Register(this);
+            MatchController.Instance?.Registry.Register(this);
         }
 
         public override void OnNetworkDespawn()
         {
-            CombatantRegistry.Unregister(this);
+            MatchController.Instance?.Registry.Unregister(this);
         }
     }
 }

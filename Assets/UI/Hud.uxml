@@ -25,5 +25,11 @@
         <!-- Bottom-right blip minimap; blips are built in HudController -->
         <ui:VisualElement name="minimap" class="minimap" picking-mode="Ignore" />
 
+        <!-- Center match outcome banner (Victory/Defeat); shown by HudController on match end -->
+        <ui:VisualElement name="match-banner" class="match-banner" picking-mode="Ignore">
+            <ui:Label name="match-banner-title" class="match-banner__title" picking-mode="Ignore" />
+            <ui:Label name="match-banner-subtitle" class="match-banner__subtitle" picking-mode="Ignore" />
+        </ui:VisualElement>
+
     </ui:VisualElement>
 </ui:UXML>

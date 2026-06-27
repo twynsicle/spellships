@@ -1,0 +1,178 @@
+/* Spellships results screen — a full-screen scoreboard: a winner title, the two teams stacked as
+   tables (player rows + per-team creeps/towers + a totals row), and a host Replay button anchored
+   bottom-right. Fixed-width stat columns keep every row's numbers aligned under the header. */
+
+.results {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgb(8, 12, 18);
+    padding-top: 28px;
+    padding-bottom: 28px;
+    padding-left: 48px;
+    padding-right: 48px;
+    align-items: center;
+}
+
+.results__title {
+    font-size: 56px;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    color: rgb(235, 240, 245);
+    margin-bottom: 22px;
+}
+
+.results__body {
+    flex-grow: 1;
+    width: 100%;
+    max-width: 1200px;
+}
+
+.team-table {
+    flex-grow: 1;
+    margin-bottom: 22px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+    padding-left: 16px;
+    padding-right: 16px;
+    border-radius: 10px;
+    border-width: 2px;
+    background-color: rgba(20, 28, 38, 0.65);
+}
+
+.team-table--blue {
+    border-color: rgb(61, 133, 235);
+}
+
+.team-table--red {
+    border-color: rgb(219, 69, 61);
+}
+
+.team-table__title {
+    font-size: 22px;
+    -unity-font-style: bold;
+    color: rgb(225, 230, 235);
+    margin-bottom: 8px;
+}
+
+.team-table__rows {
+    flex-grow: 1;
+    align-items: stretch;
+}
+
+/* A scoreboard row — a flex line of columns sized so every row lines up under the header. */
+.score-row {
+    flex-direction: row;
+    align-items: center;
+    padding-top: 5px;
+    padding-bottom: 5px;
+    padding-left: 6px;
+    padding-right: 6px;
+    border-radius: 4px;
+}
+
+.score-row--head {
+    border-bottom-width: 1px;
+    border-bottom-color: rgba(255, 255, 255, 0.18);
+    margin-bottom: 4px;
+}
+
+.score-row--head .col {
+    font-size: 13px;
+    -unity-font-style: bold;
+    color: rgb(150, 160, 170);
+}
+
+/* The local player's own row, so they can find themselves at a glance. Background-only so the
+   highlight never shifts the row's columns out of line with the others. */
+.score-row--you {
+    background-color: rgba(245, 210, 90, 0.16);
+}
+
+/* The aggregate creeps / towers rows read as muted, non-player lines. */
+.score-row--auto .col--name {
+    -unity-font-style: italic;
+    color: rgb(150, 160, 170);
+}
+
+/* AI fill ships read slightly muted to set them apart from human players. */
+.score-row--ai .col--name {
+    color: rgb(170, 180, 190);
+}
+
+.score-row--total {
+    border-top-width: 1px;
+    border-top-color: rgba(255, 255, 255, 0.18);
+    margin-top: 4px;
+}
+
+.score-row--total .col {
+    -unity-font-style: bold;
+    color: rgb(210, 216, 222);
+}
+
+.col {
+    font-size: 16px;
+    color: rgb(225, 230, 235);
+}
+
+/* Fixed columns never shrink, so their widths stay identical row-to-row and the numbers line up
+   under the header; only the name column flexes to absorb the difference. */
+.col--swatch {
+    width: 18px;
+    height: 18px;
+    margin-right: 12px;
+    flex-shrink: 0;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.3);
+}
+
+/* Leading spacer that lines header / total / aggregate rows up with the swatch column (18 + 12). */
+.col--spacer {
+    width: 30px;
+    flex-shrink: 0;
+}
+
+/* No overflow clip here: a single-line label's auto height in these centred flex rows resolves
+   shorter than its rendered line, so clipping would cut the name off vertically. Names are short
+   and this column is wide, so we let the text render past the box (as the stat columns already do)
+   and centre it to sit on the same line as the numbers. */
+.col--name {
+    flex-grow: 1;
+    flex-shrink: 1;
+    -unity-text-align: middle-left;
+}
+
+.col--stat {
+    width: 90px;
+    flex-shrink: 0;
+    -unity-text-align: middle-center;
+}
+
+.results__replay {
+    position: absolute;
+    right: 32px;
+    bottom: 24px;
+}
+
+.btn {
+    padding-top: 10px;
+    padding-bottom: 10px;
+    padding-left: 26px;
+    padding-right: 26px;
+    font-size: 18px;
+    border-radius: 6px;
+}
+
+.btn--start {
+    -unity-font-style: bold;
+    background-color: rgb(46, 120, 64);
+    color: rgb(240, 245, 240);
+}
+
+.btn:disabled {
+    opacity: 0.35;
+}
