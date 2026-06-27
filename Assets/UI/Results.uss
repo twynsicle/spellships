@@ -136,10 +136,14 @@
     flex-shrink: 0;
 }
 
+/* No overflow clip here: a single-line label's auto height in these centred flex rows resolves
+   shorter than its rendered line, so clipping would cut the name off vertically. Names are short
+   and this column is wide, so we let the text render past the box (as the stat columns already do)
+   and centre it to sit on the same line as the numbers. */
 .col--name {
     flex-grow: 1;
     flex-shrink: 1;
-    overflow: hidden;
+    -unity-text-align: middle-left;
 }
 
 .col--stat {
