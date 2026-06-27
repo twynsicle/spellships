@@ -109,6 +109,12 @@
     margin-bottom: 8px;
 }
 
+/* The built-in field label is dark by default and vanishes on the dark panel; lighten it. */
+.controls__name .unity-base-field__label {
+    color: rgb(210, 216, 222);
+    min-width: 48px;
+}
+
 .controls__row {
     flex-direction: row;
     align-items: center;
