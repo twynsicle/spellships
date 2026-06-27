@@ -155,7 +155,7 @@ Built on **Netcode for GameObjects** from day one:
 
 | Script | Role |
 | --- | --- |
-| `Networking/GameBootstrap` | In Bootstrap: starts Host, then hands off to `SessionManager` to load the lobby. |
+| `Networking/GameBootstrap` | In Bootstrap: the main editor (and a build) starts Host then hands off to `SessionManager` to load the lobby; extra Multiplayer-Play-Mode instances start as clients and connect to it (`CurrentPlayer.IsMainEditor`). |
 | `Networking/SessionManager` | Persistent, server-authoritative session: owns the replicated `SessionPhase` and the `NetworkList<PlayerSlot>` lobby roster (seat-change RPCs with per-team colour uniqueness), and drives the Lobby → Game → Results loop via NGO networked scene loads; survives them (`DontDestroyOnLoad`). |
 | `Networking/PlayerSlot` | One replicated lobby seat (client id, name, team, colour index, ready, isAI); blittable + `IEquatable` for the roster NetworkList. |
 | `Networking/SessionDebugControls` | Temporary host-only on-screen buttons stepping Game → Results and Results → Lobby until the Results UI lands (the Lobby has its own Start). |
@@ -317,7 +317,6 @@ EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
   are in. Remaining: per-ship **colour tint** + a **viewer-relative HUD** (banner / minimap for a
   Red local player), per-player **scoring**, and the **Results** screen (still a placeholder,
   stepped by a temporary button).
-- MPPM auto client/host role selection.
 - Game-feel tuning of the new world: push-back force curve (`PushbackConfig`), creep
   speed / lane pacing (`UnitConfig`), turret range/damage balance, base ergonomics
   (spawn harbour, ship fan direction), and exact lane shapes/scale (`MapLayout`).
