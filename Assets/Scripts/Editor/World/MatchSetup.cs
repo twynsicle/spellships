@@ -5,6 +5,7 @@ using Unity.Netcode;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Spellships.Editor
 {
@@ -18,16 +19,40 @@ namespace Spellships.Editor
     {
         private const string MatchConfigPath = "Assets/Configs/MatchConfig.asset";
         private const string OutpostPrefabPath = "Assets/Prefabs/Outpost.prefab";
+        private const string ScenePath = "Assets/Scenes/SampleScene.unity";
 
         [MenuItem("Spellships/Setup/Build Match")]
         public static void BuildMatch()
         {
+            if (!EnsureSampleSceneOpen())
+            {
+                return;
+            }
+
             MatchConfig config = MakeMatchConfig();
             BuildMatchObject(config);
             ClearOutpostDespawnOnDeath();
 
             AssetDatabase.SaveAssets();
             Debug.Log("[match] Build Match complete.");
+        }
+
+        // The Match object is placed into the active scene, so make sure that's the playable
+        // scene — running this from a stray scene silently wires the match into the wrong place.
+        private static bool EnsureSampleSceneOpen()
+        {
+            if (SceneManager.GetActiveScene().path == ScenePath)
+            {
+                return true;
+            }
+
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+            {
+                return false;
+            }
+
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            return true;
         }
 
         private static MatchConfig MakeMatchConfig()
