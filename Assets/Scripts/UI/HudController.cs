@@ -62,6 +62,9 @@ namespace Spellships.UI
 
         private readonly AbilitySlot[] abilitySlots = new AbilitySlot[AbilityController.SlotCount];
         private readonly Dictionary<Combatant, VisualElement> blips = new Dictionary<Combatant, VisualElement>();
+        // A ship marker's colour comes from its ShipAgent; cache it per ship (GetComponent once) so the
+        // per-frame minimap loop can read the now-current replicated colour without a per-frame GetComponent.
+        private readonly Dictionary<Combatant, ShipAgent> shipAgents = new Dictionary<Combatant, ShipAgent>();
         private readonly List<Combatant> staleBlips = new List<Combatant>();
 
         private ShipMovementController localShip;
@@ -378,6 +381,7 @@ namespace Spellships.UI
                     float markerSize = isLocal ? LocalShipMarkerSize : ShipMarkerSize;
                     marker.style.width = markerSize;
                     marker.style.height = markerSize;
+                    marker.FillColor = ShipMarkerColor(combatant);
                     marker.SetHeading(combatant.transform.eulerAngles.y + headingOffset);
                     marker.SetCamera(cameraYaw + headingOffset, isLocal);
                 }
@@ -418,8 +422,10 @@ namespace Spellships.UI
             VisualElement blip;
             if (combatant.Kind == CombatantKind.Ship)
             {
-                // The boat wears the player's own palette colour, set once (it never changes).
-                blip = new MinimapShipMarker { FillColor = ShipColor(combatant) };
+                blip = new MinimapShipMarker();
+                // Cache the agent once; its replicated colour may not have arrived yet on a client, so
+                // the marker colour is (re)read each frame in UpdateMinimap rather than frozen here.
+                shipAgents[combatant] = combatant.GetComponent<ShipAgent>();
             }
             else
             {
@@ -452,6 +458,8 @@ namespace Spellships.UI
                     blip.RemoveFromHierarchy();
                     blips.Remove(staleBlips[i]);
                 }
+
+                shipAgents.Remove(staleBlips[i]);
             }
         }
 
@@ -475,9 +483,11 @@ namespace Spellships.UI
         }
 
         // A ship's true minimap colour: its own per-player palette colour, so allies are distinguishable.
-        private static Color ShipColor(Combatant combatant)
+        // Reads the cached ShipAgent and the live replicated Team/colour each frame — those values can
+        // land a frame or two after the blip is first created on a remote client.
+        private Color ShipMarkerColor(Combatant combatant)
         {
-            ShipAgent agent = combatant.GetComponent<ShipAgent>();
+            ShipAgent agent = shipAgents.TryGetValue(combatant, out ShipAgent cached) ? cached : null;
             return TeamColors.ColorFor(combatant.Team.Value, agent != null ? agent.ColorIndex : 0);
         }
 

@@ -166,9 +166,10 @@ namespace Spellships.UI
             return row;
         }
 
+        // Same P/C/T vocabulary as the per-player rows, so the column reads consistently.
         private static string TotalText(int players, int creeps, int towers)
         {
-            return $"Total   {players} ships · {creeps} creeps · {towers} towers";
+            return $"Total   P {players}   C {creeps}   T {towers}";
         }
     }
 }
