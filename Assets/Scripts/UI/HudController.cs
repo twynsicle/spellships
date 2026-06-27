@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Spellships.Combat;
 using Spellships.Configs;
 using Spellships.Match;
+using Spellships.Networking;
 using Spellships.Ship;
 using Unity.Netcode;
 using UnityEngine;
@@ -278,8 +279,8 @@ namespace Spellships.UI
             crosshair.style.opacity = onWater ? 1f : 0.3f;
         }
 
-        // Show a Victory/Defeat banner while the match is over. The local player is always on the
-        // Friendly team, so the outcome is just whether Friendly won. Writes only on a change.
+        // Show a Victory/Defeat banner while the match is over, from the local player's point of view
+        // (their team may be Enemy, not Friendly). Writes only on a change.
         private void UpdateMatchBanner()
         {
             if (matchBanner == null)
@@ -300,7 +301,7 @@ namespace Spellships.UI
                 return;
             }
 
-            bool won = match.Winner == Team.Friendly;
+            bool won = match.Winner == LocalTeam();
             if (lastBannerWon == won)
             {
                 return;
@@ -338,6 +339,7 @@ namespace Spellships.UI
                 mainCamera = Camera.main;
             }
             float cameraYaw = CameraYaw();
+            Team localTeam = LocalTeam();
 
             IReadOnlyList<Combatant> combatants = MatchController.Combatants;
             for (int i = 0; i < combatants.Count; i++)
@@ -358,7 +360,7 @@ namespace Spellships.UI
                 blip.style.left = Length.Percent(normalized.x * 100f);
                 blip.style.top = Length.Percent((1f - normalized.y) * 100f); // +Z is up on screen
 
-                bool friendly = combatant.Team.Value == Team.Friendly;
+                bool friendly = combatant.Team.Value == localTeam;
                 if (blip is MinimapShipMarker marker)
                 {
                     // Player ship: a bright boat pointing its heading; the local ship also
@@ -461,6 +463,29 @@ namespace Spellships.UI
         private static Color Pale(Color color)
         {
             return Color.Lerp(color, Color.white, 0.45f);
+        }
+
+        // The local player's team, so the banner and minimap read from their point of view rather than
+        // assuming Friendly. The lobby roster is the stable source (it survives even if the ship is gone);
+        // fall back to the owned ship's team.
+        private Team LocalTeam()
+        {
+            SessionManager session = SessionManager.Instance;
+            NetworkManager nm = NetworkManager.Singleton;
+            if (session != null && nm != null)
+            {
+                ulong me = nm.LocalClientId;
+                NetworkList<PlayerSlot> roster = session.Roster;
+                for (int i = 0; i < roster.Count; i++)
+                {
+                    if (roster[i].ClientId == me)
+                    {
+                        return roster[i].Team;
+                    }
+                }
+            }
+
+            return localShipCombatant != null ? localShipCombatant.Team.Value : Team.Friendly;
         }
 
         private static ShipMovementController FindLocalShip()

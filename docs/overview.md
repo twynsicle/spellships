@@ -189,8 +189,8 @@ Built on **Netcode for GameObjects** from day one:
 | `Combat/Projectile` | Server-spawned straight projectile (small black cannonball); damages the first opposing combatant hit, but passes through turrets when fired by a creep. Optional per-instance bullet-drop (gravity + despawn at the water plane) lets the radial burst's pellets arc into the sea; the server tags what it hit (`ImpactKind`) so a water spurt plays on a sea landing and wood splinters on a hull hit. |
 | `Combat/ArtilleryProjectile` | Server-spawned arcing shell; AoE blast on impact. Sails through scenery (incl. the seabed collider) and detonates on the water plane (a plume) or an enemy hull (splinters), tagged via `ImpactKind`. |
 | `Combat/ImpactVfxPool` | Client-local pools of cosmetic impact effects keyed by `ImpactKind` — an upward water spurt where a shell lands in the sea, brown wood splinters fired along the shot's direction where it hits a hull. Played off the replicated despawn (no NetworkObject or RPC); a domain-reload-safe singleton on `WorldRoot`, pools sized past a full radial burst. |
-| `Combat/TeamColorAccent` | Tints a combatant's team-accent material slots (boat **sail**, building **roof**/**flags**) by `Combatant` team via a per-slot `MaterialPropertyBlock` (colours from `TeamPalette`); accent slots matched by material name (empty list = whole model). On Enemy/Outpost/Turret. |
-| `Combat/TeamPalette` | Canonical per-team display colours (friendly **blue**, enemy **red**), shared by `TeamColorAccent` and the minimap blips so the two never drift. |
+| `Combat/TeamColorAccent` | Tints a combatant's team-accent material slots via a per-slot `MaterialPropertyBlock`; accent slots matched by material name (empty list = whole model). Ships wear their per-player palette colour (`ShipAgent.ColorIndex` → `TeamColors`); creeps/buildings wear the flat team tint (`TeamPalette`). On Ship/Enemy/Outpost/Turret. |
+| `Combat/TeamPalette` | Canonical team-identity colours (blue / red), sourced from `TeamColors` and shared by the non-ship accents and the minimap blips. Absolute colours; the HUD decides which team is "us" per the local player. |
 | `Enemies/RouteFollower` | Server-only: marches a creep along its assigned lane, turning to face its travel direction (so enemy units, who walk it in reverse, lead with the bow); halts while its `WeaponController` has a target in range (stops for creeps/ships/outposts, never towers) and resumes when clear. Each unit tracks a **fixed lateral slot** off the centerline (assigned at spawn), travelling its own parallel sub-lane, so a wave fans into a band across the lane instead of funnelling single-file onto the centerline — seeking the bare waypoint would snap every unit onto the centre and collapse the spread. The slot's sign is the travel-perpendicular, so the two teams ride opposite sides and meet down the middle. A light bounded separation keeps units sharing a slot from stacking nose-to-tail; facing comes from the stable lane-segment direction (no weaving or flipping). |
 | `Enemies/RouteFollowMath` | Pure waypoint-advance / lane-direction math (unit tested). |
 | `Enemies/SpawnGroupTimer` | Pure wave-cadence timer: a burst of pulses spaced apart, then a longer gap before the next group (unit tested). |
@@ -312,10 +312,10 @@ EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
   (`Ability_Pulse` speed/lifetime/pitch) are first-pass too.
 - Promote ability hotkeys from raw `Keyboard` reads to dedicated input actions.
 - **Lobby / Game / Results loop is mid-build**: scene flow, persistent `SessionManager`, the
-  **Lobby** (name / team / unique-colour picking, host Start), and **roster-driven ship spawning
-  + AI fill** (ships now spawn on their roster team, so the PvP damage path is live across teams)
-  are in. Remaining: per-ship **colour tint** + a **viewer-relative HUD** (banner / minimap for a
-  Red local player), per-player **scoring**, and the **Results** screen (still a placeholder,
+  **Lobby** (name / team / unique-colour picking, host Start), **roster-driven ship spawning
+  + AI fill**, per-ship **colour**, and a **viewer-relative HUD** are in (ships spawn on their
+  roster team wearing their own colour; the Victory/Defeat banner and minimap read from the local
+  player's team). Remaining: per-player **scoring** and the **Results** screen (still a placeholder,
   stepped by a temporary button).
 - Game-feel tuning of the new world: push-back force curve (`PushbackConfig`), creep
   speed / lane pacing (`UnitConfig`), turret range/damage balance, base ergonomics
