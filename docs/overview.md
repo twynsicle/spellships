@@ -40,8 +40,9 @@ sync with the code (see the sync rule in `CLAUDE.md`).
   `CombatantKind` (distinct from the outpost `Structure`) so creeps can skip it.
 - A **UI Toolkit HUD** (`Hud.uxml`/`Hud.uss`, driven by `HudController`): a bottom-right
   **minimap** — a baked top-down **terrain** backdrop overlaid with blips, where **player ships
-  are bright little boats that face their heading** (the local ship adds a **camera-angle cone**)
-  and creeps/towers/outposts are **paler dots** — five **ability icons** with radial cooldown /
+  are little boats in their own colour that face their heading** (the local ship adds a
+  **camera-angle cone**), rotated so the local player's base is always at the bottom; and
+  creeps/towers/outposts are **paler dots** — five **ability icons** with radial cooldown /
   active-effect sweeps, a bottom-left **speed** value + bar, and a center **crosshair** for aiming
   abilities.
 - AD units (**creeps**) spawn in **waves** from a **fixed point on each lane** — a burst of pulses
@@ -195,7 +196,7 @@ Built on **Netcode for GameObjects** from day one:
 | `Enemies/RouteFollowMath` | Pure waypoint-advance / lane-direction math (unit tested). |
 | `Enemies/SpawnGroupTimer` | Pure wave-cadence timer: a burst of pulses spaced apart, then a longer gap before the next group (unit tested). |
 | `Enemies/OutpostSpawner` | Server-only wave spawner for its team (`SpawnGroupTimer`): each pulse releases one unit on **every** lane, each given a random lateral slot (used for both its spawn position and its `RouteFollower` offset) so the wave starts already fanned across the lane; capped per team as a safety ceiling. |
-| `UI/HudController` | Drives the UI Toolkit HUD: minimap (terrain backdrop + ship boat-markers with a local camera cone + paler unit/structure dots), ability cooldown sweeps, speed bar, crosshair. |
+| `UI/HudController` | Drives the UI Toolkit HUD: minimap (terrain backdrop + ship boat-markers in each ship's true colour with a local camera cone + paler unit/structure dots; rotated so the local player's base is at the bottom), ability cooldown sweeps, speed bar, crosshair. Banner + minimap orientation key off the local player's team (`SessionManager` roster). |
 | `UI/RadialCooldown` | Custom `VisualElement` drawing a radial cooldown/effect sweep via `Painter2D`. |
 | `UI/MinimapProjection` | Pure world-XZ → normalized minimap projection over a per-axis rectangle, so the frame matches the map's shape (unit tested). |
 | `UI/MinimapShipMarker` | `Painter2D` minimap marker: a boat that points the ship's heading, plus a camera-angle cone for the local ship. |
@@ -313,10 +314,10 @@ EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
 - Promote ability hotkeys from raw `Keyboard` reads to dedicated input actions.
 - **Lobby / Game / Results loop is mid-build**: scene flow, persistent `SessionManager`, the
   **Lobby** (name / team / unique-colour picking, host Start), **roster-driven ship spawning
-  + AI fill**, per-ship **colour**, and a **viewer-relative HUD** are in (ships spawn on their
-  roster team wearing their own colour; the Victory/Defeat banner and minimap read from the local
-  player's team). Remaining: per-player **scoring** and the **Results** screen (still a placeholder,
-  stepped by a temporary button).
+  + AI fill**, per-ship **colour**, and a **team-aware HUD** are in (ships spawn on their roster
+  team wearing their own colour; the Victory/Defeat banner reflects the local player's team, and the
+  minimap shows true ship colours rotated so each player attacks upward). Remaining: per-player
+  **scoring** and the **Results** screen (still a placeholder, stepped by a temporary button).
 - Game-feel tuning of the new world: push-back force curve (`PushbackConfig`), creep
   speed / lane pacing (`UnitConfig`), turret range/damage balance, base ergonomics
   (spawn harbour, ship fan direction), and exact lane shapes/scale (`MapLayout`).

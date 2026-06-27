@@ -3,6 +3,7 @@ using Spellships.Combat;
 using Spellships.Configs;
 using Spellships.Match;
 using Spellships.Networking;
+using Spellships.Session;
 using Spellships.Ship;
 using Unity.Netcode;
 using UnityEngine;
@@ -339,7 +340,11 @@ namespace Spellships.UI
                 mainCamera = Camera.main;
             }
             float cameraYaw = CameraYaw();
-            Team localTeam = LocalTeam();
+            // Orient the minimap so the local player's base is always at the bottom: rotate it 180° for
+            // the Enemy team (whose base sits at the far +Z end) so every player "attacks upward". Blip
+            // colours stay each ship's true colour so allies are told apart, not flattened to one blue.
+            bool flip = LocalTeam() == Team.Enemy;
+            float headingOffset = flip ? 180f : 0f;
 
             IReadOnlyList<Combatant> combatants = MatchController.Combatants;
             for (int i = 0; i < combatants.Count; i++)
@@ -355,28 +360,31 @@ namespace Spellships.UI
                     continue; // off the mapped area — leave hidden
                 }
 
+                if (flip)
+                {
+                    normalized = new Vector2(1f - normalized.x, 1f - normalized.y);
+                }
+
                 VisualElement blip = GetOrCreateBlip(combatant);
                 blip.style.display = DisplayStyle.Flex;
                 blip.style.left = Length.Percent(normalized.x * 100f);
                 blip.style.top = Length.Percent((1f - normalized.y) * 100f); // +Z is up on screen
 
-                bool friendly = combatant.Team.Value == localTeam;
                 if (blip is MinimapShipMarker marker)
                 {
-                    // Player ship: a bright boat pointing its heading; the local ship also
-                    // shows a cone for where its camera is looking.
+                    // Player ship: a boat in the player's own colour (so allies are told apart),
+                    // pointing its heading; the local ship also shows a camera cone.
                     bool isLocal = combatant == localShipCombatant;
                     float markerSize = isLocal ? LocalShipMarkerSize : ShipMarkerSize;
                     marker.style.width = markerSize;
                     marker.style.height = markerSize;
-                    marker.FillColor = friendly ? FriendlyColor : EnemyColor;
-                    marker.SetHeading(combatant.transform.eulerAngles.y);
-                    marker.SetCamera(cameraYaw, isLocal);
+                    marker.SetHeading(combatant.transform.eulerAngles.y + headingOffset);
+                    marker.SetCamera(cameraYaw + headingOffset, isLocal);
                 }
                 else
                 {
-                    // Creeps/towers/outposts: paler dots so the player ships stand out.
-                    blip.style.backgroundColor = friendly ? FriendlyPale : EnemyPale;
+                    // Creeps/towers/outposts: paler dots in their true team colour so player ships stand out.
+                    blip.style.backgroundColor = combatant.Team.Value == Team.Friendly ? FriendlyPale : EnemyPale;
                     float size = SizeForKind(combatant.Kind);
                     blip.style.width = size;
                     blip.style.height = size;
@@ -410,7 +418,8 @@ namespace Spellships.UI
             VisualElement blip;
             if (combatant.Kind == CombatantKind.Ship)
             {
-                blip = new MinimapShipMarker();
+                // The boat wears the player's own palette colour, set once (it never changes).
+                blip = new MinimapShipMarker { FillColor = ShipColor(combatant) };
             }
             else
             {
@@ -465,6 +474,13 @@ namespace Spellships.UI
             return Color.Lerp(color, Color.white, 0.45f);
         }
 
+        // A ship's true minimap colour: its own per-player palette colour, so allies are distinguishable.
+        private static Color ShipColor(Combatant combatant)
+        {
+            ShipAgent agent = combatant.GetComponent<ShipAgent>();
+            return TeamColors.ColorFor(combatant.Team.Value, agent != null ? agent.ColorIndex : 0);
+        }
+
         // The local player's team, so the banner and minimap read from their point of view rather than
         // assuming Friendly. The lobby roster is the stable source (it survives even if the ship is gone);
         // fall back to the owned ship's team.
@@ -490,9 +506,12 @@ namespace Spellships.UI
 
         private static ShipMovementController FindLocalShip()
         {
+            // On the host every server-spawned AI ship is also "owned" by the local client, so ownership
+            // alone isn't enough — the local player's ship is the owned one that isn't an AI seat.
             foreach (var ship in FindObjectsByType<ShipMovementController>(FindObjectsSortMode.None))
             {
-                if (ship.IsOwner)
+                ShipAgent agent = ship.GetComponent<ShipAgent>();
+                if (ship.IsOwner && (agent == null || !agent.IsAi))
                 {
                     return ship;
                 }
