@@ -348,11 +348,11 @@ namespace Spellships.Editor
         // unbound (renders white). Mirror ArtSetup: bind it once on a shared material the props reuse.
         private static Material CreatePirateAtlasMaterial()
         {
-            var material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            var material = new Material(Shader.Find("HDRP/Lit"));
             var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(PirateAtlasTexture);
             if (texture != null)
             {
-                material.SetTexture("_BaseMap", texture);
+                material.SetTexture("_BaseColorMap", texture);
             }
             else
             {
