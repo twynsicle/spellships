@@ -172,3 +172,47 @@
     color: rgba(235, 240, 245, 0.85);
     margin-top: 6px;
 }
+
+/* --- Center respawn countdown (shown while the local ship is dead) --- */
+.respawn-overlay {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 38%;
+    align-items: center;
+    display: none;
+}
+
+.respawn-ring {
+    width: 140px;
+    height: 140px;
+    border-radius: 70px;
+    border-width: 3px;
+    border-color: rgba(255, 255, 255, 0.22);
+    background-color: rgba(8, 12, 18, 0.55);
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+/* Radial pie fills the ring, drawn behind the number by RadialCooldown. */
+.respawn-ring__cooldown {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.respawn-ring__seconds {
+    font-size: 56px;
+    -unity-font-style: bold;
+    color: rgb(235, 240, 245);
+}
+
+.respawn-label {
+    margin-top: 10px;
+    font-size: 22px;
+    -unity-font-style: bold;
+    color: rgba(235, 240, 245, 0.9);
+}

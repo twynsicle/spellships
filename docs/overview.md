@@ -43,8 +43,8 @@ sync with the code (see the sync rule in `CLAUDE.md`).
   are little boats in their own colour that face their heading** (the local ship adds a
   **camera-angle cone**), rotated so the local player's base is always at the bottom; and
   creeps/towers/outposts are **paler dots** — five **ability icons** with radial cooldown /
-  active-effect sweeps, a bottom-left **speed** value + bar, and a center **crosshair** for aiming
-  abilities.
+  active-effect sweeps, a bottom-left **speed** value + bar, a center **crosshair** for aiming
+  abilities, and a centred **respawn countdown** radial shown while the local ship is dead.
 - AD units (**creeps**) spawn in **waves** from a **fixed point on each lane** — a burst of pulses
   (one unit per lane each, ~1s apart) then a pause before the next group — and march down their lane
   toward the enemy base (friendly forward, enemy in reverse) — each holding a **fixed sideways slot** so a
@@ -136,8 +136,11 @@ Built on **Netcode for GameObjects** from day one:
   ServerRpc, simulate on the server, and swap the ship's `ClientNetworkTransform`
   back to a stock server-authoritative `NetworkTransform`. (`ShipMovementController`
   carries a `TODO(server-auth)` marker.)
-- `GameBootstrap` has a `TODO(mppm)` seam for Multiplayer Play Mode tag-based
-  client/host role selection.
+- `GameBootstrap` picks host vs client by `CurrentPlayer.IsMainEditor` (main editor / build = host,
+  Multiplayer-Play-Mode virtual players = clients). If the host fails to start — almost always UDP 7777
+  still held by a leftover editor/build or a stale virtual player — it logs a clear, actionable error
+  and falls back to joining the existing host as a client, so a mis-rolled virtual player or a port
+  clash recovers instead of stranding on the cameraless Bootstrap scene.
 
 ## How to run
 
@@ -148,7 +151,9 @@ Built on **Netcode for GameObjects** from day one:
   press **Esc** to release it in the Editor). Drive toward an outpost to bring enemies into
   weapon range.
 - **Multiplayer**: use the **Multiplayer Play Mode** package to add virtual
-  players (the MPPM auto-join branch is still a TODO in `GameBootstrap`).
+  players; they auto-join the main editor's host. (If a host ever fails to bind because a stale Unity
+  instance still holds UDP 7777, the console says so and the instance falls back to client — close
+  orphaned `Unity.exe` / virtual players to clear it.)
 - `Attack` is bound in the input asset but intentionally **unused** — auto-attack
   firing is automatic. **Special abilities** are on keys **1-4**; aim the arcing
   artillery with the center crosshair (it lands where you're looking).
@@ -157,7 +162,7 @@ Built on **Netcode for GameObjects** from day one:
 
 | Script | Role |
 | --- | --- |
-| `Networking/GameBootstrap` | In Bootstrap: the main editor (and a build) starts Host then hands off to `SessionManager` to load the lobby; extra Multiplayer-Play-Mode instances start as clients and connect to it (`CurrentPlayer.IsMainEditor`). |
+| `Networking/GameBootstrap` | In Bootstrap: the main editor (and a build) starts Host then hands off to `SessionManager` to load the lobby; extra Multiplayer-Play-Mode instances start as clients and connect to it (`CurrentPlayer.IsMainEditor`). A failed host start (e.g. UDP 7777 already in use) logs a clear error and falls back to joining as a client rather than stranding on Bootstrap. |
 | `Networking/SessionManager` | Persistent, server-authoritative session: owns the replicated `SessionPhase`, the `NetworkList<PlayerSlot>` lobby roster (seat-change RPCs with per-team colour uniqueness), and the `NetworkList<ScoreEntry>` match scoreboard (a row per ship — real or AI — plus per-team creeps/towers; `CreditKill`/`CreditShipDeath` per death, reset each Game load); drives the Lobby → Game → Results loop via NGO networked scene loads and survives them (`DontDestroyOnLoad`). `RespawnSeat` respawns a dead ship into its seat. Host `StartGameRpc` / `RequestReplayRpc` step the loop. |
 | `Networking/PlayerSlot` | One replicated lobby seat (client id, name, team, colour index, ready, isAI); blittable + `IEquatable` for the roster NetworkList. |
 | `Networking/ScoreEntry` | One replicated scoreboard row — players/creeps/towers destroyed plus deaths, for one actor: a ship (a real player by client id, or an AI fill by team + colour) or a whole team's creeps/towers; blittable + `IEquatable` for the scores NetworkList. |
@@ -197,7 +202,7 @@ Built on **Netcode for GameObjects** from day one:
 | `Enemies/RouteFollowMath` | Pure waypoint-advance / lane-direction math (unit tested). |
 | `Enemies/SpawnGroupTimer` | Pure wave-cadence timer: a burst of pulses spaced apart, then a longer gap before the next group (unit tested). |
 | `Enemies/OutpostSpawner` | Server-only wave spawner for its team (`SpawnGroupTimer`): each pulse releases one unit on **every** lane, each given a random lateral slot (used for both its spawn position and its `RouteFollower` offset) so the wave starts already fanned across the lane; capped per team as a safety ceiling. |
-| `UI/HudController` | Drives the UI Toolkit HUD: minimap (terrain backdrop + ship boat-markers in each ship's true colour with a local camera cone + paler unit/structure dots; rotated so the local player's base is at the bottom), ability cooldown sweeps, speed bar, crosshair. Banner + minimap orientation key off the local player's team (`SessionManager` roster). |
+| `UI/HudController` | Drives the UI Toolkit HUD: minimap (terrain backdrop + ship boat-markers in each ship's true colour with a local camera cone + paler unit/structure dots; rotated so the local player's base is at the bottom), ability cooldown sweeps, speed bar, crosshair, and a centred **respawn countdown** radial while the local ship is dead (driven client-side from `MatchController.RespawnDelay`). Banner + minimap orientation key off the local player's team (`SessionManager` roster). |
 | `UI/RadialCooldown` | Custom `VisualElement` drawing a radial cooldown/effect sweep via `Painter2D`. |
 | `UI/MinimapProjection` | Pure world-XZ → normalized minimap projection over a per-axis rectangle, so the frame matches the map's shape (unit tested). |
 | `UI/MinimapShipMarker` | `Painter2D` minimap marker: a boat that points the ship's heading, plus a camera-angle cone for the local ship. |
@@ -321,13 +326,12 @@ EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
 - Promote ability hotkeys from raw `Keyboard` reads to dedicated input actions.
 - **Lobby → Game → Results loop is functional end-to-end** (lobby pick + host Start →
   roster-driven spawn with inert AI fill → kills attributed to the player, creep, or tower that
-  dealt them → dead ships respawn after a delay → base falls → a full-screen Results scoreboard
-  (player + AI ship rows ranked by ships killed, per-team creeps/towers, kills and deaths) → host
-  Replay → lobby; MPPM-testable). Remaining is polish: lobby **visual design**, real **AI
-  behaviour** (fill ships are inert but now respawn), a respawn/death-cam **UI** for the dead
-  window, handling **>6 players** (spectators), and
-  the per-ship colour reads muddy on the single-atlas hull (a dedicated accent surface would be
-  cleaner).
+  dealt them → dead ships respawn after a delay, with a centred respawn-countdown radial on the HUD →
+  base falls → a full-screen Results scoreboard (player + AI ship rows ranked by ships killed, per-team
+  creeps/towers, kills and deaths) → host Replay → lobby; MPPM-testable). Remaining is polish: lobby
+  **visual design**, real **AI behaviour** (fill ships are inert respawning targets for now), handling
+  **>6 players** (spectators), and the per-ship colour reads muddy on the single-atlas hull (a dedicated
+  accent surface would be cleaner).
 - Game-feel tuning of the new world: push-back force curve (`PushbackConfig`), creep
   speed / lane pacing (`UnitConfig`), turret range/damage balance, base ergonomics
   (spawn harbour, ship fan direction), and exact lane shapes/scale (`MapLayout`).

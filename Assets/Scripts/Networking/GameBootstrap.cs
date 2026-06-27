@@ -37,13 +37,33 @@ namespace Spellships.Networking
             // clients. IsMainEditor is also true in a normal build, so a build hosts exactly as before.
             if (CurrentPlayer.IsMainEditor)
             {
-                networkManager.OnServerStarted += HandleServerStarted;
-                networkManager.StartHost();
+                StartAsHost(networkManager);
             }
             else
             {
                 StartCoroutine(ConnectAsClient(networkManager));
             }
+        }
+
+        // Host the session. If the host can't start — almost always because UDP 7777 is still held by a
+        // leftover editor/standalone or a stale Multiplayer Play Mode virtual player — say so plainly and
+        // fall back to joining the existing host as a client, rather than leaving the player stranded on
+        // the cameraless Bootstrap scene. A virtual player that wrongly takes this path recovers the same
+        // way: it just joins the real host.
+        private void StartAsHost(NetworkManager networkManager)
+        {
+            networkManager.OnServerStarted += HandleServerStarted;
+            if (networkManager.StartHost())
+            {
+                return;
+            }
+
+            networkManager.OnServerStarted -= HandleServerStarted;
+            Debug.LogError(
+                "GameBootstrap: StartHost failed — UDP port 7777 is likely already in use by another "
+                + "Unity instance, a leftover standalone build, or a stale Multiplayer Play Mode virtual "
+                + "player. Close the stragglers and retry. Joining the existing host as a client instead.");
+            StartCoroutine(ConnectAsClient(networkManager));
         }
 
         // Once the host is up, hand control to the session, which owns the scene loop and persists across
