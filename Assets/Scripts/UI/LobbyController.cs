@@ -17,8 +17,6 @@ namespace Spellships.UI
     [RequireComponent(typeof(UIDocument))]
     public sealed class LobbyController : MonoBehaviour
     {
-        private const int MaxNameLength = 16;
-
         private UIDocument document;
         private SessionManager session;
 
@@ -125,9 +123,20 @@ namespace Spellships.UI
 
             bool haveMine = TryGetMySlot(out PlayerSlot mine);
             NetworkList<PlayerSlot> roster = session.Roster;
+            int friendlyCount = 0;
+            int enemyCount = 0;
             for (int i = 0; i < roster.Count; i++)
             {
                 PlayerSlot slot = roster[i];
+                if (slot.Team == Team.Friendly)
+                {
+                    friendlyCount++;
+                }
+                else
+                {
+                    enemyCount++;
+                }
+
                 VisualElement row = MakeRow(slot);
                 (slot.Team == Team.Friendly ? blueList : redList).Add(row);
             }
@@ -142,6 +151,10 @@ namespace Spellships.UI
                 button.EnableInClassList("swatch--taken", takenByOther);
                 button.EnableInClassList("swatch--selected", haveMine && mine.ColorIndex == i);
             }
+
+            // Grey out a team you can't join because it's already full (one player per colour).
+            joinBlue.SetEnabled(RosterMath.TeamHasRoom(friendlyCount, TeamColors.PaletteSize));
+            joinRed.SetEnabled(RosterMath.TeamHasRoom(enemyCount, TeamColors.PaletteSize));
 
             // Don't overwrite the field while the player is typing in it.
             bool typing = nameField.focusController != null
@@ -210,10 +223,16 @@ namespace Spellships.UI
 
         private void SubmitName(string raw)
         {
-            string value = raw ?? string.Empty;
-            if (value.Length > MaxNameLength)
+            string value = PlayerName.Sanitize(raw);
+            if (string.IsNullOrEmpty(value))
             {
-                value = value.Substring(0, MaxNameLength);
+                // Blank isn't a valid name; restore the field to the current one and don't send.
+                if (TryGetMySlot(out PlayerSlot mine))
+                {
+                    nameField.SetValueWithoutNotify(mine.DisplayName.ToString());
+                }
+
+                return;
             }
 
             LocalPlayerPrefs.Name = value;

@@ -29,5 +29,14 @@ namespace Spellships.Tests.EditMode
             Assert.AreEqual(Team.Friendly, RosterMath.SmallerTeam(0, 1));
             Assert.AreEqual(Team.Enemy, RosterMath.SmallerTeam(2, 1));
         }
+
+        [Test]
+        public void TeamHasRoom_TrueBelowCapacity_FalseAtOrAbove()
+        {
+            Assert.IsTrue(RosterMath.TeamHasRoom(0, 3));
+            Assert.IsTrue(RosterMath.TeamHasRoom(2, 3));
+            Assert.IsFalse(RosterMath.TeamHasRoom(3, 3));
+            Assert.IsFalse(RosterMath.TeamHasRoom(4, 3));
+        }
     }
 }

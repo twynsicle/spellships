@@ -49,5 +49,13 @@ namespace Spellships.Tests.EditMode
         {
             Assert.AreEqual(1, ColorAssignment.ResolveUniqueColor(1, new[] { 0, 1, 2 }, Palette));
         }
+
+        [Test]
+        public void ResolveUniqueColor_PersistedColourCollides_SwitchesToAvailable()
+        {
+            // A returning player's saved colour (1) is already used by a team-mate, but the team has
+            // room: they get the lowest free colour instead of a duplicate.
+            Assert.AreEqual(0, ColorAssignment.ResolveUniqueColor(1, new[] { 1 }, Palette));
+        }
     }
 }

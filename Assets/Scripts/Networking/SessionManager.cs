@@ -212,16 +212,21 @@ namespace Spellships.Networking
             }
 
             Team team = RosterMath.SmallerTeam(CountTeam(Team.Friendly), CountTeam(Team.Enemy));
+            if (!RosterMath.TeamHasRoom(CountTeam(team), TeamColors.PaletteSize))
+            {
+                team = Opposite(team);
+            }
+
             int color = FreeColorOnTeam(team, clientId);
             if (color < 0)
             {
-                // Chosen team is full; try the other side, then fall back to overlap (>6 players).
-                team = Opposite(team);
-                color = FreeColorOnTeam(team, clientId);
-                if (color < 0)
-                {
-                    color = 0;
-                }
+                // Both teams are full — more players than the lobby's two-team capacity. Beyond the
+                // supported 3v3 envelope; seat them with a duplicate colour so they still appear, but
+                // make the overflow loud rather than silent.
+                Debug.LogWarning(
+                    $"SessionManager: both teams full; seating client {clientId} beyond the "
+                    + $"{TeamColors.PaletteSize}-per-team cap.");
+                color = 0;
             }
 
             roster.Add(new PlayerSlot
@@ -255,8 +260,15 @@ namespace Spellships.Networking
                 return;
             }
 
+            // Reject a blank name so a player can never end up nameless; they keep their current one.
+            string clean = PlayerName.Sanitize(name.ToString());
+            if (string.IsNullOrEmpty(clean))
+            {
+                return;
+            }
+
             PlayerSlot slot = roster[index];
-            slot.DisplayName = name;
+            slot.DisplayName = clean;
             roster[index] = slot;
         }
 
@@ -272,6 +284,14 @@ namespace Spellships.Networking
 
             PlayerSlot slot = roster[index];
             if (slot.Team == team)
+            {
+                return;
+            }
+
+            // A team seats at most one player per palette colour; don't let a join overflow it. This
+            // is also what overrides a persisted team choice when that team is already full — the
+            // player keeps the seat they were auto-assigned on connect.
+            if (!RosterMath.TeamHasRoom(CountTeam(team), TeamColors.PaletteSize))
             {
                 return;
             }

@@ -23,5 +23,15 @@ namespace Spellships.Session
         {
             return enemyCount < friendlyCount ? Team.Enemy : Team.Friendly;
         }
+
+        /// <summary>
+        /// True if a team currently holding <paramref name="countOnTeam"/> players can take one more.
+        /// Capacity is the colour-palette size — a team can't seat more players than it has distinct
+        /// colours — so this also caps a team at three.
+        /// </summary>
+        public static bool TeamHasRoom(int countOnTeam, int capacity)
+        {
+            return countOnTeam < capacity;
+        }
     }
 }

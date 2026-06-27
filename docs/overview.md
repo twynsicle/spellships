@@ -106,9 +106,13 @@ Built on **Netcode for GameObjects** from day one:
   a genuinely fresh match (host = server + local client).
 - **Lobby roster** — the persistent `SessionManager` holds a `NetworkList<PlayerSlot>` (one
   seat per real player: name, team, colour, ready). Players change their own seat through
-  server RPCs; the server resolves **per-team colour uniqueness** (`ColorAssignment`) so no two
-  teammates share a colour, and the host's Start loads the Game. The roster persists across the
-  loop; the local player's choices also persist across app restarts (`LocalPlayerPrefs`).
+  server RPCs, which the server validates: a **non-empty name** (`PlayerName`), **at most three
+  per team** (`RosterMath.TeamHasRoom` — so a full team, or a stale persisted choice that would
+  overfill one, is refused and the player keeps their auto-assigned seat), and **per-team colour
+  uniqueness** (`ColorAssignment`) so no two teammates share a colour. The lobby greys a full
+  team's Join button and any taken colour swatch to match. The host's Start loads the Game. The
+  roster persists across the loop; the local player's choices also persist across app restarts
+  (`LocalPlayerPrefs`).
 - **Ship movement is owner-authoritative**: the owning client drives its
   Rigidbody locally and replicates via an owner-authoritative
   `ClientNetworkTransform` (zero input lag, no reconciliation).
@@ -195,7 +199,7 @@ Built on **Netcode for GameObjects** from day one:
 | `UI/RadialCooldown` | Custom `VisualElement` drawing a radial cooldown/effect sweep via `Painter2D`. |
 | `UI/MinimapProjection` | Pure world-XZ → normalized minimap projection over a per-axis rectangle, so the frame matches the map's shape (unit tested). |
 | `UI/MinimapShipMarker` | `Painter2D` minimap marker: a boat that points the ship's heading, plus a camera-angle cone for the local ship. |
-| `UI/LobbyController` | Drives the lobby screen: two team columns from the roster, name/team/colour pickers (taken colours grey out), host-only Start; all changes go through `SessionManager` RPCs. |
+| `UI/LobbyController` | Drives the lobby screen: two team columns from the roster, name/team/colour pickers (taken colours and full teams grey out), host-only Start; all changes go through `SessionManager` RPCs. |
 | `UI/LocalPlayerPrefs` | Persists the local player's name/team/colour across app restarts (PlayerPrefs); sent to the server on lobby entry. |
 | `Input/InputSystem_Actions` | Generated input wrapper (lives here so it shares the `Spellships` assembly). |
 | `World/MapLayout` | Authored source of truth: lanes, relief params, bases, turret sites. |
@@ -208,7 +212,8 @@ Built on **Netcode for GameObjects** from day one:
 | `Core/Session/SessionPhase` | Lobby → InGame → Results enum, replicated by `SessionManager` (Core). |
 | `Core/Session/TeamColors` | Per-team ship colour palettes (3 each); `ColorFor(team, index)` (Core). |
 | `Core/Session/ColorAssignment` | Pure per-team colour-uniqueness resolution (unit tested, Core). |
-| `Core/Session/RosterMath` | Pure roster maths: AI-fill counts + default-team choice (unit tested, Core). |
+| `Core/Session/RosterMath` | Pure roster maths: AI-fill counts, default-team choice, and team-capacity check (unit tested, Core). |
+| `Core/Session/PlayerName` | Pure display-name validation: trim, length cap, reject blank (unit tested, Core). |
 | `Editor/World/TerrainBaker` | Edit-time bake: relief mesh (gentle banks + rolling hills) with a vertex-colour shore + water plane; saves the scene (menu item). |
 | `Editor/World/DecorationScatter` | Edit-time, seeded scatter of Quaternius decoration props (shore palms/clutter + inland trees/rocks) under `WorldDecor`; seated on the relief, clear of water/bases/turrets (menu item). |
 | `Editor/World/MinimapBaker` | Edit-time bake of the top-down **terrain image** for the minimap backdrop (`Spellships/Bake Minimap`): frames to the HUD's map extent and auto-assigns the PNG to `HudController`. Re-run after re-baking terrain. |
