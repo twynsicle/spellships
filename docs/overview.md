@@ -92,10 +92,16 @@ sync with the code (see the sync rule in `CLAUDE.md`).
 
 ## Networking model
 
-Built on **Netcode for GameObjects** from day one, but with no lobby:
+Built on **Netcode for GameObjects** from day one:
 
-- **Auto-host on Play** — `GameBootstrap` calls `StartHost()` when the scene
-  loads, so a single player "just works" (host = server + local client).
+- **Scene-based session loop** — the game spans four scenes: **Bootstrap** (the
+  persistent `NetworkManager` + `SessionManager`; the only scene that auto-hosts),
+  **Lobby**, **Game** (world/outposts/turrets/HUD/`Match`), and **Results**.
+  `GameBootstrap` starts the host in Bootstrap, then hands off to `SessionManager`,
+  which drives the **Lobby → Game → Results → Lobby** loop via NGO networked scene
+  loads (`NetworkManager.SceneManager.LoadScene`, single mode). The NetworkManager and
+  `SessionManager` are `DontDestroyOnLoad`, so they persist across loads and each Game
+  load is a genuinely fresh match (host = server + local client).
 - **Ship movement is owner-authoritative**: the owning client drives its
   Rigidbody locally and replicates via an owner-authoritative
   `ClientNetworkTransform` (zero input lag, no reconciliation).
@@ -121,10 +127,12 @@ Built on **Netcode for GameObjects** from day one, but with no lobby:
 
 ## How to run
 
-- **Solo**: press **Play** — you host automatically and your ship spawns. Steer the
-  hull with **WASD** and aim the camera/crosshair with the **mouse** (the cursor is
-  locked for turret-style aiming; press **Esc** to release it in the Editor). Drive
-  toward an outpost to bring enemies into weapon range.
+- **Solo**: open **`Assets/Scenes/Bootstrap.unity`** and press **Play** — you host
+  automatically and land in the **Lobby**, then enter the **Game**. Once in a match,
+  steer the hull with **WASD** and aim the camera/crosshair with the **mouse** (the
+  cursor is locked for turret-style aiming; press **Esc** to release it in the Editor).
+  Drive toward an outpost to bring enemies into weapon range. (The lobby/results UI and
+  roster-driven ship spawning are being built — see "Not done yet".)
 - **Multiplayer**: use the **Multiplayer Play Mode** package to add virtual
   players (the MPPM auto-join branch is still a TODO in `GameBootstrap`).
 - `Attack` is bound in the input asset but intentionally **unused** — auto-attack
@@ -135,7 +143,9 @@ Built on **Netcode for GameObjects** from day one, but with no lobby:
 
 | Script | Role |
 | --- | --- |
-| `Networking/GameBootstrap` | Auto-starts Host on Play (no lobby). |
+| `Networking/GameBootstrap` | In Bootstrap: starts Host, then hands off to `SessionManager` to load the lobby. |
+| `Networking/SessionManager` | Persistent, server-authoritative session: owns the replicated `SessionPhase` and drives the Lobby → Game → Results loop via NGO networked scene loads; survives them (`DontDestroyOnLoad`). |
+| `Networking/SessionDebugControls` | Temporary host-only on-screen buttons stepping the session through the loop until the real Lobby/Results UI lands. |
 | `Networking/ClientNetworkTransform` | Owner-authoritative `NetworkTransform` for the ship. |
 | `Ship/ShipInput` | Pure Move-vector → throttle/turn mapping + input reader. |
 | `Ship/ShipMovementController` | Owner-side Rigidbody tank steering; applies keel lateral-grip (`KeelMath`) so the hull tracks its heading instead of skidding; applies the speed-boost multiplier; exposes speed for the HUD. |
@@ -184,6 +194,7 @@ Built on **Netcode for GameObjects** from day one, but with no lobby:
 | `Match/MatchController` | Server-authoritative match lifecycle and the session-scoped owner of `CombatantRegistry`. Scene NetworkObject with a static `Instance` (like `ChannelFieldAuthority`); replicates `MatchPhase` + the winning `Team`. Ends the match when a base (outpost) falls via `Health.OnDied`, then after `MatchConfig.restartDelay` auto-restarts: revives the bases, clears the creeps. Gates `OutpostSpawner` to `InProgress`. |
 | `Match/MatchPhase` | WaitingForPlayers → InProgress → Ended enum, replicated to every peer for the HUD (Core). |
 | `Match/MatchRules` | Pure win resolution — the team whose base still stands (unit tested, Core). |
+| `Core/Session/SessionPhase` | Lobby → InGame → Results enum, replicated by `SessionManager` (Core). |
 | `Editor/World/TerrainBaker` | Edit-time bake: relief mesh (gentle banks + rolling hills) with a vertex-colour shore + water plane; saves the scene (menu item). |
 | `Editor/World/DecorationScatter` | Edit-time, seeded scatter of Quaternius decoration props (shore palms/clutter + inland trees/rocks) under `WorldDecor`; seated on the relief, clear of water/bases/turrets (menu item). |
 | `Editor/World/MinimapBaker` | Edit-time bake of the top-down **terrain image** for the minimap backdrop (`Spellships/Bake Minimap`): frames to the HUD's map extent and auto-assigns the PNG to `HudController`. Re-run after re-baking terrain. |
@@ -191,6 +202,7 @@ Built on **Netcode for GameObjects** from day one, but with no lobby:
 | `Shaders/Water` | Custom URP transparent **cel-shaded** low-poly water: depth-faded colour quantised into flat bands, the moving wave normal (shared with `WaterWaves`) stepped into facets, crisp white wave-crest + shoreline foam, fresnel + a hard sun glint. Depth-driven opacity — translucent at the shallow shore (gradual sand blend), opaque in the channel (so the hull shadow doesn't show twice). Degrades to a flat cel surface where the depth texture is off (mobile). |
 | `Editor/World/WorldSetup` | One-shot menu setup of the world's configs/prefabs/scene wiring. |
 | `Editor/World/MatchSetup` | Menu `Spellships/Setup/Build Match`: creates the `MatchConfig`, the scene `Match` NetworkObject (`MatchController`), and clears the Outpost prefab's `despawnOnDeath`. Run after Build World. |
+| `Editor/SessionSetup` | Menu `Spellships/Setup/Build Session`: creates `SessionConfig` and registers the four loop scenes (Bootstrap/Lobby/Game/Results) in the build settings. |
 | `Editor/ArtSetup` | Menu `Spellships/Setup/Apply Quaternius Art`: swaps the placeholder primitives on the combatant prefabs for the Quaternius models (each a uniformly scaled `Visual` child; folds the old root scale onto the collider; binds the pirate atlas). Re-runnable; the per-model scale/yaw/offset table is the place to tune placement. |
 | `Editor/VfxSetup` | Menu `Spellships/Setup/Build Impact VFX`: builds the soft particle sprite, the water-spurt/wood-hit particle materials, and their ParticleSystem prefabs from code. Re-runnable and **GUID-stable** (modifies assets in place, never delete+recreate) so dependents like the wakes don't break to magenta. |
 | `Core/RequireReference` | Helper: fail loud + disable a component when a required serialized reference is unassigned. |
@@ -209,6 +221,7 @@ All tuning lives in ScriptableObjects, editable in the Inspector:
 - `UnitConfig` — creep move speed (when it halts to fight is now driven by its weapon's range).
 - `PushbackConfig` — soft push-back start distance, force gain, and max force.
 - `MatchConfig` — match restart delay (seconds the Victory/Defeat banner shows before the next match auto-starts).
+- `SessionConfig` — the scene names for the session loop (lobby / game / results).
 - `MapLayout` — the world's lanes (centerlines + width), relief params (water level,
   channel depth, land height, bank width, rolling-hill height/frequency/inland ramp/offset),
   shore colours, base positions, turret sites, and decoration scatter params (spacing, shore
@@ -234,7 +247,9 @@ prefabs), and a scene `Match` NetworkObject carries `MatchController` (the match
 combatant registry). The ship's `Visual` child carries `BobOnWater`; a `Wake` child carries `ShipWake` + a
 foam particle system (the Enemy creep prefab carries a smaller `Wake` too).
 The HUD lives on a `UIDocument` GameObject (with `HudController` + a `PanelSettings`)
-sourcing `Assets/UI/Hud.uxml`. The scene is `Assets/Scenes/SampleScene.unity`.
+sourcing `Assets/UI/Hud.uxml`. These gameplay objects live in **`Assets/Scenes/Game.unity`**;
+the persistent `NetworkManager` + `Session` (`SessionManager`) live in
+**`Assets/Scenes/Bootstrap.unity`**, with placeholder **Lobby** and **Results** scenes alongside.
 
 Each combatant's **visible mesh is a Quaternius low-poly model** (CC0, under
 `Assets/Art/Quaternius/`) parented as a `Visual` child — the Ship a pirate galleon
@@ -274,8 +289,14 @@ EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
   (off by default → flat fresnel fallback). Bob and wake amplitudes and the radial-burst arc
   (`Ability_Pulse` speed/lifetime/pitch) are first-pass too.
 - Promote ability hotkeys from raw `Keyboard` reads to dedicated input actions.
+- **Lobby / Game / Results loop is mid-build**: the scene flow + persistent
+  `SessionManager` are in (a temporary on-screen button steps it for now), but the
+  **Lobby** and **Results** scenes are still placeholders and **no ships spawn yet** —
+  the roster (names / teams / unique colours), roster-driven spawning + AI fill,
+  per-player scoring, and the Results screen are the remaining steps.
 - Cross-team **player** assignment (the ability damage path is PvP-ready, but all
-  players currently spawn Friendly, so ships don't yet damage each other).
+  players currently spawn Friendly, so ships don't yet damage each other) — handled by
+  the lobby roster work above.
 - MPPM auto client/host role selection.
 - Game-feel tuning of the new world: push-back force curve (`PushbackConfig`), creep
   speed / lane pacing (`UnitConfig`), turret range/damage balance, base ergonomics
