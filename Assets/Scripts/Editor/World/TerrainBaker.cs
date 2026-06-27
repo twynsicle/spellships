@@ -4,6 +4,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.HighDefinition;
 
 namespace Spellships.Editor
 {
@@ -23,7 +24,6 @@ namespace Spellships.Editor
         private const string MapAssetPath = "Assets/Configs/MapLayout.asset";
         private const string MeshAssetPath = "Assets/Generated/WorldTerrain.mesh";
         private const string ShoreMaterialPath = "Assets/Materials/TerrainShore.mat";
-        private const string WaterMaterialPath = "Assets/Materials/Water.mat";
         private const string ShoreShaderName = "Spellships/TerrainShore";
 
         [MenuItem("Spellships/Bake Terrain From MapLayout")]
@@ -168,28 +168,37 @@ namespace Spellships.Editor
             return material;
         }
 
+        // The HDRP Water System renders the surface itself, so WorldWater is no longer a mesh
+        // plane but a WaterSurface component sitting at the map's water level. An infinite ocean
+        // fills every channel at once; the banks rise above waterY so water only shows where the
+        // terrain dips below it. Script Interactions are on so gameplay can query wave height for
+        // ship bob/buoyancy (see WaterProbe), and the swell is slowed so it adds feel without
+        // throwing off aim.
         private static void BuildWater(MapLayout map)
         {
             GameObject water = GameObject.Find("WorldWater");
             if (water == null)
             {
-                water = GameObject.CreatePrimitive(PrimitiveType.Plane);
-                water.name = "WorldWater";
-                Object.DestroyImmediate(water.GetComponent<MeshCollider>());
+                water = new GameObject("WorldWater");
                 Undo.RegisterCreatedObjectUndo(water, "Create WorldWater");
             }
+            water.SetActive(true);
 
-            // The water sheet sits a hair below the surface so it doesn't z-fight the
-            // shoreline where the land mesh crosses the waterline. Unity's plane is 10
-            // units across at scale 1.
-            water.transform.position = new Vector3(map.worldCenter.x, map.waterY - 0.05f, map.worldCenter.y);
-            water.transform.localScale = new Vector3(map.worldSize.x / 10f, 1f, map.worldSize.y / 10f);
+            // Drop any legacy plane-mesh components left over from the custom-shader water.
+            DestroyIfPresent<MeshCollider>(water);
+            DestroyIfPresent<MeshRenderer>(water);
+            DestroyIfPresent<MeshFilter>(water);
 
-            Material waterMaterial = AssetDatabase.LoadAssetAtPath<Material>(WaterMaterialPath);
-            if (waterMaterial != null)
-            {
-                water.GetComponent<MeshRenderer>().sharedMaterial = waterMaterial;
-            }
+            water.transform.SetPositionAndRotation(
+                new Vector3(map.worldCenter.x, map.waterY, map.worldCenter.y), Quaternion.identity);
+            water.transform.localScale = Vector3.one;
+
+            WaterSurface surface = Ensure<WaterSurface>(water);
+            surface.surfaceType = WaterSurfaceType.OceanSeaLake;
+            surface.geometryType = WaterGeometryType.Infinite;
+            surface.scriptInteractions = true;
+            surface.cpuEvaluateRipples = true;
+            surface.timeMultiplier = 0.6f;
         }
 
         private static void DisableLegacyGround()
@@ -218,6 +227,15 @@ namespace Spellships.Editor
         {
             T component = go.GetComponent<T>();
             return component != null ? component : go.AddComponent<T>();
+        }
+
+        private static void DestroyIfPresent<T>(GameObject go) where T : Component
+        {
+            T component = go.GetComponent<T>();
+            if (component != null)
+            {
+                Object.DestroyImmediate(component);
+            }
         }
     }
 }

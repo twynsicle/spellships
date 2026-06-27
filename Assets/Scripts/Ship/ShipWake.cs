@@ -1,3 +1,4 @@
+using Spellships.World;
 using UnityEngine;
 
 namespace Spellships.Ship
@@ -23,8 +24,8 @@ namespace Spellships.Ship
         [Tooltip("Below this speed the wake stops emitting, so a parked ship leaves none.")]
         [SerializeField] private float minSpeed = 0.4f;
 
-        [Tooltip("World Y the foam sits at (the water surface), regardless of the hull's height.")]
-        [SerializeField] private float waterLevel = -0.05f;
+        [Tooltip("Small lift above the sampled water surface so the foam sits on top of it, not in it.")]
+        [SerializeField] private float surfaceOffset = 0.02f;
 
         private ParticleSystem wake;
         private Vector3 lastPos;
@@ -57,8 +58,10 @@ namespace Spellships.Ship
 
         private Vector3 PinnedPosition()
         {
+            // Follow the actual HDRP wave height under the hull so the foam rides the swell instead
+            // of a fixed plane; falls back to the flat water level when no surface is queryable.
             Vector3 p = transform.position;
-            p.y = waterLevel;
+            p.y = WaterProbe.SampleHeight(p) + surfaceOffset;
             return p;
         }
     }
