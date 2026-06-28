@@ -115,7 +115,11 @@ edit-time and **must be re-run in BOTH `Sandbox` and `Game`** after changing
   sunken channels. Banks are **wide and gentle** (so beaches stay low and read naturally,
   not as walls), and the plateau carries **low rolling hills** — an additive,
   deterministic Perlin term (`ChannelFieldMath.HillElevation`) that fades in *inland* via
-  an envelope, so the shore stays flat and only the interior undulates. The **snowy ground
+  an envelope, so the shore stays flat and only the interior undulates. An **enclosing
+  snowy mountain ring** (`ChannelFieldMath.RimElevation`, `MapLayout` "Enclosing mountains"
+  fields) rises in a baked `bakeMargin` *outside* the playable rectangle, hiding HDRP's
+  infinite ocean so the map reads as a closed fjord/valley rather than an island in open
+  water; it's 0 inside the play area, so gameplay relief is untouched. The **snowy ground
   albedo** is baked top-down into **`Assets/Generated/TerrainShoreAlbedo.png`** from the
   `MapLayout` Winter ground fields: **snow** (`snowColor`) blankets the flats, **earth**
   (a `dirtColor`↔mossy-green mix) shows on the banks, and **dark rock** (`rockColor`) on the
@@ -302,7 +306,7 @@ Built on **Netcode for GameObjects** from day one:
 | `UI/ResultsController` | Drives the Results screen: a full-screen scoreboard with the two teams stacked as tables — ship rows (real players joined to the roster, AI fill named `[AI] {colour}`) ranked by enemy ships killed (ties: towers then creeps), then per-team creeps/towers and a totals row, with a Deaths column and the local player's row highlighted — from the replicated `Scores`/`Roster`, a winner title, and a host-only Replay → lobby (bottom-right). |
 | `Input/InputSystem_Actions` | Generated input wrapper (lives here so it shares the `Spellships` assembly). |
 | `World/MapLayout` | Authored source of truth: lanes, relief params, **Winter ground** colours/thresholds (snow/rock/earth), bases, turret sites, decoration params. |
-| `World/ChannelField` / `ChannelFieldMath` | Channel signed-distance field + pure relief/geometry math, incl. `HillElevation` (additive inland Perlin hills) (unit tested). |
+| `World/ChannelField` / `ChannelFieldMath` | Channel signed-distance field + pure relief/geometry math, incl. `HillElevation` (additive inland Perlin hills) and `RimElevation` (the enclosing mountain ring baked outside the play area) (unit tested). |
 | `World/ChannelFieldAuthority` | Scene holder that builds the `ChannelField` and exposes it to ships. |
 | `World/TurretPlacer` | Server-spawns turrets from `MapLayout` on server start, into the Game scene (`destroyWithScene`) so they clear on the Results transition. |
 | `Match/MatchController` | Server-authoritative match lifecycle and the session-scoped owner of `CombatantRegistry`. Scene NetworkObject with a static `Instance` (like `ChannelFieldAuthority`); replicates `MatchPhase` + the winning `Team`. Reports every combatant death to `SessionManager.CreditKill` (attributed via `CombatantId`); a dead ship's death is tallied (`CreditShipDeath`) and its seat respawned after `MatchConfig.respawnDelay`. When a base (outpost) falls the other team wins and, after `MatchConfig.restartDelay` (the end-banner duration), hands off to `SessionManager` to load Results — no in-place restart. Gates `OutpostSpawner` and respawns to `InProgress`. |
