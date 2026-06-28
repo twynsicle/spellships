@@ -42,17 +42,44 @@
     translate: -1px 0;
 }
 
+/* --- Shared skeuomorphic bar: a thin pewter border (the slot-frame art, 9-sliced) wrapping a dark
+   track. Used by BOTH the speed bar and the XP bar so they read as one UI language. The padding is
+   tuned to the rendered border thickness so the track butts right up against the metal (no gap). */
+.bar-frame {
+    background-image: url("Frames/SlotFrame.png");
+    -unity-slice-left: 96;
+    -unity-slice-right: 96;
+    -unity-slice-top: 96;
+    -unity-slice-bottom: 96;
+    -unity-slice-scale: 0.13px;
+    padding-left: 6px;
+    padding-right: 6px;
+    padding-top: 5px;
+    padding-bottom: 5px;
+}
+
+.bar-track {
+    flex-grow: 1;
+    background-color: rgb(72, 78, 90);
+    border-radius: 2px;
+    overflow: hidden;
+    align-items: center;
+    justify-content: center;
+}
+
 /* --- Bottom-left speed indicator --- */
-.speed {
+/* No plaque: the readout number floats, and only the bar wears the shared thin metal border. */
+.speed-frame {
     position: absolute;
-    left: 24px;
-    bottom: 24px;
-    width: 200px;
+    left: 18px;
+    bottom: 18px;
+    width: 196px;
 }
 
 .speed__row {
     flex-direction: row;
     align-items: flex-end;
+    margin-left: 4px;
 }
 
 .speed__value {
@@ -64,51 +91,128 @@
 .speed__units {
     font-size: 16px;
     color: rgba(235, 240, 245, 0.7);
-    margin-left: 4px;
+    margin-left: 2px;
     margin-bottom: 6px;
 }
 
+.speed-bar-frame {
+    height: 24px;
+    margin-top: -6px;
+}
+
 .speed__bar {
-    height: 10px;
-    margin-top: 4px;
-    background-color: rgba(0, 0, 0, 0.5);
-    border-radius: 5px;
-    border-width: 1px;
-    border-color: rgba(255, 255, 255, 0.25);
-    overflow: hidden;
+    height: 100%;
 }
 
 .speed__fill {
-    height: 100%;
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
     width: 0;
     background-color: rgb(80, 180, 255);
 }
 
-/* --- Bottom-center ability bar --- */
-.ability-bar {
+/* --- Bottom-center cluster: XP bar above the ability bar --- */
+/* Pins the whole cluster flush to the bottom edge, centered. The XP bar and ability plaque
+   stack vertically and move as one; the cluster shrink-wraps to the (widest) ability plaque. */
+.bottom-center {
     position: absolute;
-    bottom: 24px;
+    bottom: 0;
     left: 50%;
     translate: -50% 0;
-    flex-direction: row;
+    align-items: center;
 }
 
-.ability-slot {
-    width: 60px;
-    height: 60px;
-    margin-left: 6px;
-    margin-right: 6px;
-    background-color: rgba(20, 24, 30, 0.85);
-    border-radius: 8px;
-    border-width: 2px;
-    border-color: rgba(255, 255, 255, 0.3);
+/* Slim XP bar (border/track come from the shared .bar-frame/.bar-track). Stretches to just inside the
+   ability plaque's width and sits directly beneath it — the plaque is pulled down to overlap its top,
+   so the two read as a single piece of furniture. Presentation-only for now. */
+.xp-bar-frame {
+    align-self: stretch;
+    height: 26px;
+    margin-left: 36px;
+    margin-right: 36px;
+    margin-bottom: 0;
+}
+
+.xp-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 62%;
+    background-color: rgb(214, 178, 110);
+}
+
+/* Spans the whole bar (over the amber fill on the left, the pale metallic track on the right); black
+   reads on both, so the track is kept light enough for the unfilled portion (see .xp-track). */
+.xp-label {
+    font-size: 12px;
+    -unity-font-style: bold;
+    color: rgb(26, 20, 12);
+    -unity-text-align: middle-center;
+}
+
+/* Lighter than the shared dark .bar-track so the black XP label stays legible over the unfilled part. */
+.xp-track {
+    background-color: rgb(160, 166, 178);
+}
+
+/* The ability frame carries the skeuomorphic wood/pewter plaque (9-sliced so the riveted
+   anchor/serpent corners stay crisp while the wood stretches under however many slots
+   HudController builds). It sits in-flow inside .bottom-center, under the XP bar. */
+.ability-bar-frame {
+    flex-direction: row;
+    margin-top: -9px;
+    background-image: url("Frames/AbilityFrame.png");
+    -unity-slice-left: 150;
+    -unity-slice-right: 150;
+    -unity-slice-top: 50;
+    -unity-slice-bottom: 55;
+    -unity-slice-scale: 0.34px;
+    padding-left: 58px;
+    padding-right: 58px;
+    padding-top: 27px;
+    padding-bottom: 20px;
+    min-width: 340px;
+    min-height: 46px;
+}
+
+.ability-bar {
+    flex-direction: row;
     align-items: center;
     justify-content: center;
 }
 
+/* Each slot wears a thin pewter frame (the slot-frame art, 9-sliced) over a dark fill that shows
+   through the frame's hollow centre — tying each button into the plaque's metalwork. */
+.ability-slot {
+    width: 38px;
+    height: 38px;
+    margin-left: 5px;
+    margin-right: 5px;
+    background-color: rgba(16, 20, 26, 0.9);
+    background-image: url("Frames/SlotFrame.png");
+    -unity-slice-left: 96;
+    -unity-slice-right: 96;
+    -unity-slice-top: 96;
+    -unity-slice-bottom: 96;
+    -unity-slice-scale: 0.09px;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Absolute-fill + middle-center so the key glyph is dead-centre in the slot regardless of the
+   font's vertical metrics (a text-sized flex child sits by its baseline, which read as off-centre). */
 .ability-slot__key {
-    font-size: 24px;
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    font-size: 18px;
     -unity-font-style: bold;
+    -unity-text-align: middle-center;
     color: rgb(225, 230, 235);
 }
 
@@ -130,17 +234,29 @@
 }
 
 /* --- Bottom-right minimap --- */
-/* Sized to the world's 300x360 aspect (5:6) so the frame matches the map's shape. */
-.minimap {
+/* The frame wrapper pins to the screen and carries the ornate metal/wood frame art
+   (9-sliced so it adapts to the map's 5:6 portrait shape). The inner .minimap keeps
+   the world's 300x360 aspect; its baked terrain backdrop is set in HudController. */
+.minimap-frame {
     position: absolute;
-    right: 24px;
-    bottom: 24px;
+    right: 0;
+    bottom: 0;
+    background-image: url("Frames/MinimapFrame.png");
+    -unity-slice-left: 110;
+    -unity-slice-right: 110;
+    -unity-slice-top: 100;
+    -unity-slice-bottom: 100;
+    -unity-slice-scale: 0.18px;
+    padding-left: 15px;
+    padding-right: 15px;
+    padding-top: 15px;
+    padding-bottom: 15px;
+}
+
+.minimap {
     width: 150px;
     height: 180px;
     background-color: rgba(10, 18, 28, 0.78);
-    border-radius: 6px;
-    border-width: 2px;
-    border-color: rgba(255, 255, 255, 0.3);
     overflow: hidden;
 }
 
