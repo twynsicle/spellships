@@ -63,27 +63,58 @@ namespace Spellships.UI
             }
 
             Rect rect = contentRect;
-            float radius = Mathf.Min(rect.width, rect.height) * 0.5f;
-            if (radius <= 0f)
+            float hx = rect.width * 0.5f;
+            float hy = rect.height * 0.5f;
+            if (hx <= 0f || hy <= 0f)
             {
                 return;
             }
 
             Vector2 center = rect.center;
-            const float startDegrees = -90f; // top of the circle
-            float endDegrees = startDegrees + 360f * fraction;
+            float sweep = 360f * fraction;
+            // Angle (clockwise from the top, in this y-down space) of the top-right corner; the four
+            // corners sit at this and its reflections. Tracing the path along the rect's edge — not a
+            // circle's — makes the sweep a square clock-wipe that fills the whole icon, corners included.
+            float cornerA = Mathf.Atan2(hx, hy) * Mathf.Rad2Deg;
+            float[] corners = { cornerA, 180f - cornerA, 180f + cornerA, 360f - cornerA };
 
             Painter2D painter = context.painter2D;
             painter.fillColor = overlayColor;
             painter.BeginPath();
             painter.MoveTo(center);
-            painter.Arc(
-                center,
-                radius,
-                new Angle(startDegrees, AngleUnit.Degree),
-                new Angle(endDegrees, AngleUnit.Degree));
+            painter.LineTo(EdgePoint(center, hx, hy, 0f)); // start at top-centre
+            for (int i = 0; i < corners.Length; i++)
+            {
+                if (corners[i] < sweep)
+                {
+                    painter.LineTo(EdgePoint(center, hx, hy, corners[i]));
+                }
+            }
+
+            painter.LineTo(EdgePoint(center, hx, hy, sweep));
             painter.ClosePath();
             painter.Fill();
+        }
+
+        // Point where a ray from the rect centre, at angle aDeg clockwise from straight up, meets the
+        // rect's edge (y-down space, so "up" is -y).
+        private static Vector2 EdgePoint(Vector2 center, float hx, float hy, float aDeg)
+        {
+            float rad = aDeg * Mathf.Deg2Rad;
+            float dx = Mathf.Sin(rad);
+            float dy = -Mathf.Cos(rad);
+            float t = float.MaxValue;
+            if (Mathf.Abs(dx) > 1e-5f)
+            {
+                t = Mathf.Min(t, hx / Mathf.Abs(dx));
+            }
+
+            if (Mathf.Abs(dy) > 1e-5f)
+            {
+                t = Mathf.Min(t, hy / Mathf.Abs(dy));
+            }
+
+            return new Vector2(center.x + dx * t, center.y + dy * t);
         }
     }
 }

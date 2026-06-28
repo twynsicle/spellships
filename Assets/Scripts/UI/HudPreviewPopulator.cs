@@ -51,13 +51,37 @@ namespace Spellships.UI
 
             if (bar.childCount == 0)
             {
+                // Representative overlay colours, matching HudController.
+                var cooling = new Color(0.02f, 0.04f, 0.07f, 0.8f);
+                var active = new Color(0.35f, 0.68f, 1f, 0.72f);
                 for (int i = 0; i < SlotKeys.Length; i++)
                 {
                     var slot = new VisualElement { pickingMode = PickingMode.Ignore };
                     slot.AddToClassList("ability-slot");
+
                     var key = new Label(SlotKeys[i]) { pickingMode = PickingMode.Ignore };
                     key.AddToClassList("ability-slot__key");
                     slot.Add(key);
+
+                    // Simulate a couple of slots mid-cooldown / mid-effect so the radial styling is visible
+                    // here without running a live match (the live HUD drives these from AbilityController).
+                    bool cool = i == 2;
+                    bool act = i == 3;
+                    if (cool || act)
+                    {
+                        var radial = new RadialCooldown();
+                        radial.AddToClassList("ability-slot__cooldown");
+                        radial.OverlayColor = cool ? cooling : active;
+                        radial.Fraction = cool ? 0.62f : 0.4f;
+                        slot.Add(radial);
+
+                        var timer = new Label(cool ? "3" : "5") { pickingMode = PickingMode.Ignore };
+                        timer.AddToClassList("ability-slot__timer");
+                        slot.Add(timer);
+
+                        key.style.display = DisplayStyle.None; // the countdown owns the slot
+                    }
+
                     bar.Add(slot);
                 }
             }

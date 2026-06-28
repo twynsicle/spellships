@@ -216,19 +216,25 @@
     color: rgb(225, 230, 235);
 }
 
-/* Radial overlay fills the whole slot, drawn by RadialCooldown. */
+/* Radial sweep drawn by RadialCooldown — inset so it sits within the slot's pewter frame and darkens
+   only the icon area, rather than spilling a circle over the metalwork. */
 .ability-slot__cooldown {
+    position: absolute;
+    left: 6px;
+    top: 6px;
+    right: 6px;
+    bottom: 6px;
+}
+
+/* Countdown sits centred over the radial (the key glyph hides while it shows), gold for contrast. */
+.ability-slot__timer {
     position: absolute;
     left: 0;
     top: 0;
     right: 0;
     bottom: 0;
-}
-
-.ability-slot__timer {
-    position: absolute;
-    bottom: 2px;
-    font-size: 13px;
+    -unity-text-align: middle-center;
+    font-size: 18px;
     color: rgb(255, 235, 180);
     -unity-font-style: bold;
 }

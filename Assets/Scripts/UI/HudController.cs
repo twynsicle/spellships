@@ -44,8 +44,8 @@ namespace Spellships.UI
         // Creeps/towers/outposts recede behind the bright ships: same hue, lightened toward white.
         private static readonly Color FriendlyPale = Pale(TeamPalette.Friendly);
         private static readonly Color EnemyPale = Pale(TeamPalette.Enemy);
-        private static readonly Color ActiveOverlay = new Color(0.25f, 0.55f, 1f, 0.55f);
-        private static readonly Color CoolingOverlay = new Color(0f, 0f, 0f, 0.62f);
+        private static readonly Color ActiveOverlay = new Color(0.35f, 0.68f, 1f, 0.72f);
+        private static readonly Color CoolingOverlay = new Color(0.02f, 0.04f, 0.07f, 0.8f);
 
         private UIDocument document;
         private VisualElement minimap;
@@ -286,6 +286,9 @@ namespace Spellships.UI
                 if (seconds != ui.LastTimerSeconds)
                 {
                     ui.Timer.text = seconds > 0 ? seconds.ToString() : string.Empty;
+                    // The key glyph shows only when idle; while a countdown is up it owns the slot, so the
+                    // key and the seconds never stack. (When real ability icons land, the icon stays put.)
+                    ui.Key.style.display = seconds > 0 ? DisplayStyle.None : DisplayStyle.Flex;
                     ui.LastTimerSeconds = seconds;
                 }
             }
