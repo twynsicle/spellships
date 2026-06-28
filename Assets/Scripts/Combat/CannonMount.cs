@@ -59,7 +59,7 @@ namespace Spellships.Combat
 
                 Vector3 f = AimTransform.forward;
                 f.y = 0f;
-                return f.sqrMagnitude > 1e-6f ? f.normalized : ShipRight();
+                return f.sqrMagnitude > 1e-6f ? f.normalized : BeamCenter();
             }
         }
 
@@ -73,28 +73,17 @@ namespace Spellships.Combat
             // Which rail this cannon sits on, from its offset along the hull's right axis. Decided
             // once at spawn; the hull is rigid so the side never changes.
             Vector3 toMount = AimTransform.position - shipRoot.position;
-            sideSign = Vector3.Dot(toMount, shipRoot.right) >= 0f ? 1f : -1f;
+            sideSign = CannonArcMath.SideSign(toMount, shipRoot.right);
         }
 
         /// <summary>The beam direction this mount fires across — the ship's right for a starboard
         /// gun, its left for a port gun. Also the centre of the firing arc and the rest heading.</summary>
-        public Vector3 BeamCenter()
-        {
-            Vector3 right = ShipRight();
-            return sideSign >= 0f ? right : -right;
-        }
+        public Vector3 BeamCenter() => CannonArcMath.BeamCenter(ShipRight(), sideSign);
 
         /// <summary>True when <paramref name="worldPos"/> lies within this mount's firing arc.</summary>
         public bool InArc(Vector3 worldPos)
         {
-            Vector3 to = worldPos - AimTransform.position;
-            to.y = 0f;
-            if (to.sqrMagnitude < 1e-4f)
-            {
-                return false;
-            }
-
-            return Vector3.Angle(BeamCenter(), to.normalized) <= arcHalfAngle;
+            return CannonArcMath.InArc(BeamCenter(), worldPos - AimTransform.position, arcHalfAngle);
         }
 
         /// <summary>Traverse one step toward <paramref name="worldPos"/> (clamped to the arc) and
@@ -103,7 +92,8 @@ namespace Spellships.Combat
         {
             Vector3 to = worldPos - AimTransform.position;
             to.y = 0f;
-            Vector3 desired = ClampToArc(to.sqrMagnitude > 1e-6f ? to.normalized : BeamCenter());
+            Vector3 desired = CannonArcMath.ClampToArc(
+                BeamCenter(), to.sqrMagnitude > 1e-6f ? to.normalized : BeamCenter(), arcHalfAngle);
             return RotateYawToward(desired, traverseSpeed, deltaTime);
         }
 
@@ -122,33 +112,20 @@ namespace Spellships.Combat
 
         private Vector3 ShipRight()
         {
-            Vector3 right = shipRoot != null ? shipRoot.right : transform.right;
-            right.y = 0f;
-            return right.sqrMagnitude > 1e-6f ? right.normalized : Vector3.right;
-        }
-
-        // Clamp a desired horizontal heading to within the arc of the beam centre.
-        private Vector3 ClampToArc(Vector3 desired)
-        {
-            Vector3 center = BeamCenter();
-            float angle = Vector3.SignedAngle(center, desired, Vector3.up);
-            angle = Mathf.Clamp(angle, -arcHalfAngle, arcHalfAngle);
-            return Quaternion.AngleAxis(angle, Vector3.up) * center;
+            return shipRoot != null ? shipRoot.right : transform.right;
         }
 
         // Rotate the turret about the ship's up axis to bring the muzzle's heading toward the
         // desired one, capped by speed*dt. Returns the post-step aim error (degrees).
         private float RotateYawToward(Vector3 desired, float speed, float deltaTime)
         {
-            Vector3 current = MuzzleDirection;
-            float full = Vector3.SignedAngle(current, desired, Vector3.up);
-            float step = Mathf.Clamp(full, -speed * deltaTime, speed * deltaTime);
+            float step = CannonArcMath.YawStep(MuzzleDirection, desired, speed * deltaTime, out float remainingError);
             if (turret != null && Mathf.Abs(step) > 1e-5f)
             {
                 turret.Rotate(Vector3.up, step, Space.World);
             }
 
-            return Mathf.Abs(full) - Mathf.Abs(step);
+            return remainingError;
         }
     }
 }
