@@ -4,34 +4,39 @@ using UnityEngine;
 namespace Spellships.Ship
 {
     /// <summary>
-    /// Cosmetically elevates the rear artillery gun's barrel while its ability is firing, so the
-    /// piece visibly rears back for a long lobbed arc and the shot's delay reads as "winding up".
-    /// Driven entirely by the replicated ability-slot phase, so every peer sees the same motion
-    /// with no networking of its own — and it never touches the barrel on a ship that isn't casting.
+    /// Aims the rear artillery gun while its ability is firing: the barrel swings to face the
+    /// target (replicated cast heading) and elevates for a long lobbed arc, so the shot visibly
+    /// leaves the muzzle toward the aim point. Driven entirely by the replicated ability-slot phase
+    /// and aim direction, so every peer sees the same motion with no networking of its own — and it
+    /// leaves the barrel at rest on a ship that isn't casting.
     ///
-    /// The tilt is applied about the hull's athwartship (port-starboard) axis, captured in the
-    /// barrel's local space at spawn, so the muzzle rises regardless of how the gun's own axes were
-    /// authored — and it stays a local-space offset, so the barrel still bobs with the hull.
+    /// The aim is solved as a single rotation from the barrel's rest pointing direction to the
+    /// desired one (in the parent's frame), so it works regardless of how the gun's own axes were
+    /// authored, and stays a local offset so the barrel still bobs with the hull.
     /// </summary>
     public sealed class ArtilleryGunElevation : MonoBehaviour
     {
         [Tooltip("The ship's ability controller. Auto-found in parents if left unset.")]
         [SerializeField] private AbilityController abilities;
 
-        [Tooltip("The barrel transform to pitch up while firing.")]
+        [Tooltip("The barrel transform that swings/elevates to aim.")]
         [SerializeField] private Transform barrel;
 
-        [Tooltip("Ability slot (1-4) whose Active phase raises the barrel.")]
+        [Tooltip("Empty at the barrel mouth, used to read which way the barrel actually points.")]
+        [SerializeField] private Transform muzzle;
+
+        [Tooltip("Ability slot (1-4) whose Active phase aims the gun.")]
         [SerializeField] private int slot = 1;
 
-        [Tooltip("How far the muzzle rises while firing, in degrees. Flip the sign if it dips instead.")]
+        [Tooltip("Elevation above the target heading while firing, in degrees (the lob angle).")]
         [SerializeField] private float raisedPitch = 35f;
 
-        [Tooltip("How fast the barrel raises and lowers, in degrees per second.")]
-        [SerializeField] private float tiltSpeed = 70f;
+        [Tooltip("How fast the barrel slews onto the aim and back to rest, in degrees per second.")]
+        [SerializeField] private float aimSpeed = 140f;
 
         private Quaternion restLocal;
-        private Vector3 localPitchAxis;
+        // The barrel's rest pointing direction, expressed in its parent's (the mount's) frame.
+        private Vector3 restDirInParent;
         private bool ready;
 
         private void Awake()
@@ -41,17 +46,12 @@ namespace Spellships.Ship
                 abilities = GetComponentInParent<AbilityController>();
             }
 
-            if (barrel != null)
+            if (barrel != null && barrel.parent != null)
             {
-                Transform shipRoot = GetComponentInParent<Combatant>() != null
-                    ? GetComponentInParent<Combatant>().transform
-                    : barrel.root;
-
                 restLocal = barrel.localRotation;
-                // Athwartship axis (the hull's right) expressed in the barrel's local frame, so the
-                // pitch always tilts the muzzle up/down no matter the barrel's authored orientation.
-                localPitchAxis = barrel.InverseTransformDirection(shipRoot.right).normalized;
-                ready = true;
+                Vector3 worldDir = muzzle != null ? muzzle.position - barrel.position : barrel.forward;
+                restDirInParent = barrel.parent.InverseTransformDirection(worldDir).normalized;
+                ready = restDirInParent.sqrMagnitude > 1e-5f;
             }
         }
 
@@ -62,11 +62,24 @@ namespace Spellships.Ship
                 return;
             }
 
-            bool firing = abilities.GetTimer(slot).Phase == AbilityPhase.Active;
-            Quaternion target = firing
-                ? restLocal * Quaternion.AngleAxis(raisedPitch, localPitchAxis)
-                : restLocal;
-            barrel.localRotation = Quaternion.RotateTowards(barrel.localRotation, target, tiltSpeed * Time.deltaTime);
+            Quaternion targetLocal = restLocal;
+            if (abilities.GetTimer(slot).Phase == AbilityPhase.Active)
+            {
+                Vector3 aim = abilities.ArtilleryAimDirection;
+                aim.y = 0f;
+                if (aim.sqrMagnitude > 1e-4f)
+                {
+                    aim.Normalize();
+                    // Tilt the heading up by the lob angle, then solve the barrel rotation that points
+                    // its rest direction along the result — all in the mount's local frame.
+                    Vector3 pitchAxis = Vector3.Cross(Vector3.up, aim).normalized;
+                    Vector3 desiredWorld = Quaternion.AngleAxis(-raisedPitch, pitchAxis) * aim;
+                    Vector3 desiredInParent = barrel.parent.InverseTransformDirection(desiredWorld).normalized;
+                    targetLocal = Quaternion.FromToRotation(restDirInParent, desiredInParent) * restLocal;
+                }
+            }
+
+            barrel.localRotation = Quaternion.RotateTowards(barrel.localRotation, targetLocal, aimSpeed * Time.deltaTime);
         }
     }
 }

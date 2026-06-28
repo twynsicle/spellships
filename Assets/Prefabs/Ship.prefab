@@ -739,9 +739,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Spellships::Spellships.Ship.ArtilleryGunElevation
   abilities: {fileID: 7762634300839593488}
   barrel: {fileID: 4692111711565346120}
+  muzzle: {fileID: 7258797988949738762}
   slot: 1
   raisedPitch: 35
-  tiltSpeed: 70
+  aimSpeed: 140
 --- !u!4 &4243733882042779634 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 1f1c20bd999a79b45a9cb40cab78700a, type: 3}

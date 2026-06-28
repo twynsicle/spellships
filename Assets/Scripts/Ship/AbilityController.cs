@@ -41,6 +41,13 @@ namespace Spellships.Ship
         // Replicated per-slot timer state (server writes, owner reads for the HUD).
         private readonly NetworkList<AbilityTimer> slots = new NetworkList<AbilityTimer>();
 
+        // The horizontal direction of the last artillery cast (server writes, every peer reads), so the
+        // rear gun can swing to face the target while it fires instead of lobbing over its shoulder.
+        private readonly NetworkVariable<Vector3> artilleryAim = new NetworkVariable<Vector3>(Vector3.forward);
+
+        /// <summary>World-space horizontal heading the rear artillery gun should point while firing.</summary>
+        public Vector3 ArtilleryAimDirection => artilleryAim.Value;
+
         // The artillery flash is the broadside one scaled up — a bigger gun, a bigger plume.
         private const float ArtilleryMuzzleScale = 3.5f;
 
@@ -262,6 +269,14 @@ namespace Spellships.Ship
             switch (cfg.type)
             {
                 case AbilityType.ArcingArtillery:
+                    // Point the rear gun at the target for the duration of the volley.
+                    Vector3 aimDir = aimPoint - transform.position;
+                    aimDir.y = 0f;
+                    if (aimDir.sqrMagnitude > 1e-4f)
+                    {
+                        artilleryAim.Value = aimDir.normalized;
+                    }
+
                     for (int i = 0; i < cfg.shotCount; i++)
                     {
                         pendingShots.Add(new PendingShot
