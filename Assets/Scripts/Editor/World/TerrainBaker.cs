@@ -87,7 +87,7 @@ namespace Spellships.Editor
             float coarse = Mathf.Max(fine, map.marginGridResolution);
             float[] xs = GradedAxis(map.worldCenter.x, map.worldSize.x * 0.5f, margin, fine, coarse);
             float[] zs = GradedAxis(map.worldCenter.y, map.worldSize.y * 0.5f, margin, fine, coarse);
-            return BuildGridMesh(map, xs, zs, "WorldTerrain");
+            return BuildGridMesh(map, xs, zs, "WorldTerrain", visual: true);
         }
 
         // Collision mesh over just the playable rectangle at full resolution (no margin), so physics
@@ -97,7 +97,7 @@ namespace Spellships.Editor
             float fine = Mathf.Max(0.01f, map.gridResolution);
             float[] xs = GradedAxis(map.worldCenter.x, map.worldSize.x * 0.5f, 0f, fine, fine);
             float[] zs = GradedAxis(map.worldCenter.y, map.worldSize.y * 0.5f, 0f, fine, fine);
-            return BuildGridMesh(map, xs, zs, "WorldTerrainCollider");
+            return BuildGridMesh(map, xs, zs, "WorldTerrainCollider", visual: false);
         }
 
         // Sorted sample coordinates along one axis: fine spacing across the playable span
@@ -131,8 +131,10 @@ namespace Spellships.Editor
 
         // Builds a structured (but not necessarily uniform) grid mesh from explicit X/Z sample lines.
         // The shore reads as a sand->grass gradient baked into vertex colours and into the planar-UV
-        // albedo texture, so it stays a single submesh with no height-based triangle split.
-        private static Mesh BuildGridMesh(MapLayout map, float[] xs, float[] zs, string name)
+        // albedo texture, so it stays a single submesh with no height-based triangle split. The collider
+        // mesh (visual: false) carries only positions/triangles — its colours, UVs, and normals are never
+        // read by physics, so skip them to keep the saved collider asset lean.
+        private static Mesh BuildGridMesh(MapLayout map, float[] xs, float[] zs, string name, bool visual)
         {
             var field = new ChannelField(map);
             int nx = xs.Length, nz = zs.Length;
@@ -145,8 +147,8 @@ namespace Spellships.Editor
             float bandHi = map.waterY + map.sandHeight + band;
 
             var vertices = new Vector3[nx * nz];
-            var colors = new Color[nx * nz];
-            var uvs = new Vector2[nx * nz];
+            var colors = visual ? new Color[nx * nz] : null;
+            var uvs = visual ? new Vector2[nx * nz] : null;
             for (int j = 0; j < nz; j++)
             {
                 for (int i = 0; i < nx; i++)
@@ -156,6 +158,11 @@ namespace Spellships.Editor
                     float y = field.HeightAt(new Vector2(x, z));
                     int v = j * nx + i;
                     vertices[v] = new Vector3(x, y, z);
+
+                    if (!visual)
+                    {
+                        continue;
+                    }
 
                     float t = Mathf.Clamp01((y - bandLo) / (bandHi - bandLo));
                     float grassWeight = t * t * (3f - 2f * t);
@@ -188,11 +195,15 @@ namespace Spellships.Editor
 
             var mesh = new Mesh { name = name, indexFormat = IndexFormat.UInt32 };
             mesh.SetVertices(vertices);
-            mesh.SetColors(colors);
-            mesh.SetUVs(0, uvs);
             mesh.SetTriangles(triangles, 0);
-            mesh.RecalculateNormals();
             mesh.RecalculateBounds();
+            if (visual)
+            {
+                mesh.SetColors(colors);
+                mesh.SetUVs(0, uvs);
+                mesh.RecalculateNormals();
+            }
+
             return mesh;
         }
 

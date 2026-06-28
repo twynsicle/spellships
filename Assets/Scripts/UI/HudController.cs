@@ -261,7 +261,8 @@ namespace Spellships.UI
         }
 
         // Show the ability's icon in the slot (hiding the key glyph) when one is configured; otherwise
-        // the key label remains as the fallback.
+        // clear any prior icon and fall back to the key label. Order-independent, so re-binding a slot to
+        // a different (or icon-less) loadout doesn't leave a stale icon or a wrongly-hidden key behind.
         private static void ApplySlotIcon(AbilitySlot slot, Texture2D icon)
         {
             slot.HasIcon = icon != null;
@@ -269,6 +270,11 @@ namespace Spellships.UI
             {
                 slot.Icon.style.backgroundImage = new StyleBackground(icon);
                 slot.Key.style.display = DisplayStyle.None;
+            }
+            else
+            {
+                slot.Icon.style.backgroundImage = StyleKeyword.None;
+                slot.Key.style.display = DisplayStyle.Flex;
             }
         }
 
