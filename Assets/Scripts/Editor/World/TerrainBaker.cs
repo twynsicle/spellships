@@ -196,9 +196,14 @@ namespace Spellships.Editor
             float originX = map.worldCenter.x - map.worldSize.x * 0.5f;
             float originZ = map.worldCenter.y - map.worldSize.y * 0.5f;
 
-            float band = Mathf.Max(0.0001f, map.shoreBlend);
-            float bandLo = map.waterY + map.sandHeight - band;
-            float bandHi = map.waterY + map.sandHeight + band;
+            // Slope thresholds as cosines of the surface normal's Y (1 = flat, smaller = steeper).
+            float cosSnow = Mathf.Cos(map.snowSlopeMin * Mathf.Deg2Rad);
+            float cosRock = Mathf.Cos(map.snowSlopeMax * Mathf.Deg2Rad);
+            float cosBare = Mathf.Cos(Mathf.Max(map.snowSlopeMax + 12f, 50f) * Mathf.Deg2Rad);
+            float freq = Mathf.Max(0.0001f, map.snowNoiseFrequency);
+            // Finite-difference span for the slope read. A touch under the grid spacing keeps bank
+            // slopes crisp rather than averaging them away.
+            const float slopeEps = 1.25f;
 
             var tex = new Texture2D(texW, texH, TextureFormat.RGBA32, true);
             var px = new Color[texW * texH];
@@ -209,9 +214,31 @@ namespace Spellships.Editor
                     float x = originX + (i + 0.5f) / texW * map.worldSize.x;
                     float z = originZ + (j + 0.5f) / texH * map.worldSize.y;
                     float y = field.HeightAt(new Vector2(x, z));
-                    float t = Mathf.Clamp01((y - bandLo) / (bandHi - bandLo));
-                    float grassWeight = t * t * (3f - 2f * t);
-                    Color ground = Color.Lerp(map.sandColor, map.grassColor, grassWeight);
+
+                    // Snow blankets flat ground and thins on slopes (read from the height-field
+                    // gradient) and near the waterline. A noise field perturbs the cutoff so earth
+                    // and rock peek through in irregular patches instead of along a clean contour.
+                    Vector3 n = NormalAt(field, x, z, slopeEps);
+                    float snowBySlope = Smooth(Mathf.InverseLerp(cosRock, cosSnow, n.y));
+                    float aboveWater = Mathf.Clamp01((y - map.waterY) / Mathf.Max(0.001f, map.snowShoreHeight));
+                    float snowRaw = snowBySlope * aboveWater;
+                    // Two-octave noise carves bare ground where it dips, scaled by patchiness, so the
+                    // snow reads as a blanket with earth showing through — even on flats — rather than
+                    // a solid sheet.
+                    float noise = 0.6f * Mathf.PerlinNoise(x * freq + 123.4f, z * freq + 77.7f)
+                                + 0.4f * Mathf.PerlinNoise(x * freq * 2.3f + 11.1f, z * freq * 2.3f + 47.7f);
+                    float carved = snowRaw - map.snowPatchiness * (1f - noise) * 1.4f;
+                    float snowMask = Smooth(Mathf.InverseLerp(0.02f, 0.45f, carved));
+
+                    // Under the snow: muted earth (a brown<->mossy-green mix) on gentle banks, dark
+                    // rock on the steepest faces, and rockier still along the wet waterline.
+                    float greenMix = Mathf.PerlinNoise(x * freq * 0.6f + 5.1f, z * freq * 0.6f + 9.3f);
+                    Color earthTone = Color.Lerp(map.dirtColor, map.grassColor, greenMix * 0.5f);
+                    float rockiness = Smooth(Mathf.InverseLerp(cosSnow, cosBare, n.y));
+                    Color earth = Color.Lerp(earthTone, map.rockColor, rockiness);
+                    earth = Color.Lerp(earth, map.rockColor, (1f - aboveWater) * 0.6f);
+
+                    Color ground = Color.Lerp(earth, map.snowColor, snowMask);
 
                     // A foam line baked into the shore: HDRP's simulation foam is wave-driven, so a
                     // calm river produces none at the bank. A static band hugging the waterline reads
@@ -286,14 +313,40 @@ namespace Spellships.Editor
             // rather than getting tossed. HDRP's ocean defaults (windSpeed 30, chaos 0.8) produce
             // metre-scale waves that hulls visibly clip through, so dial the largest band right down.
             surface.largeWindSpeed = 16f;
-            surface.largeChaos = 0.5f;
-            surface.largeBand0Multiplier = 0.7f;
+            surface.largeChaos = 0.6f;
+            surface.largeBand0Multiplier = 0.85f;
 
-            // Dense, deep read: a short absorption distance hides the sea floor (and its shadows)
-            // so the channel doesn't look shallow, and caustics off removes the floor light patterns
-            // that reinforce shallowness.
-            surface.absorptionDistance = 1.0f;
+            // Carry the fine ripples much further out and roughen the surface so the calm channel
+            // isn't a glassy mirror of the flat overcast sky — that mirror read as dead-flat water.
+            surface.ripplesWindSpeed = 11f;
+            surface.ripplesFadeStart = 150f;
+            surface.ripplesFadeDistance = 800f;
+            surface.startSmoothness = 0.88f;
+            surface.endSmoothness = 0.72f;
+            surface.smoothnessFadeDistance = 700f;
+
+            // Cold steel-blue water; a short-but-not-inky absorption keeps the channel reading icy
+            // and deep (not black), and caustics off removes floor light patterns that look shallow.
+            surface.scatteringColor = new Color(0.24f, 0.42f, 0.50f);
+            surface.absorptionDistance = 2.5f;
             surface.caustics = false;
+        }
+
+        // Smoothstep on a 0..1 value.
+        private static float Smooth(float t)
+        {
+            t = Mathf.Clamp01(t);
+            return t * t * (3f - 2f * t);
+        }
+
+        // Surface normal of the height field at (x,z) via central differences; n.y near 1 is flat.
+        private static Vector3 NormalAt(ChannelField field, float x, float z, float eps)
+        {
+            float hL = field.HeightAt(new Vector2(x - eps, z));
+            float hR = field.HeightAt(new Vector2(x + eps, z));
+            float hD = field.HeightAt(new Vector2(x, z - eps));
+            float hU = field.HeightAt(new Vector2(x, z + eps));
+            return new Vector3(hL - hR, 2f * eps, hD - hU).normalized;
         }
 
         private static GameObject FindOrCreate(string name)

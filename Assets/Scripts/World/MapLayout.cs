@@ -95,6 +95,33 @@ namespace Spellships.World
                  "0 = a hard line; larger = a softer, wider beach. Re-bake to apply.")]
         public float shoreBlend = 1.2f;
 
+        [Header("Winter ground")]
+        [Tooltip("Off-white snow that blankets flat ground. Kept slightly blue so it reads cold; " +
+                 "the volume grade tints its shadows toward purple.")]
+        public Color snowColor = new Color(0.84f, 0.86f, 0.90f);
+
+        [Tooltip("Dark grey rock that shows on steep faces and along the waterline.")]
+        public Color rockColor = new Color(0.30f, 0.31f, 0.345f);
+
+        [Tooltip("Desaturated earth (muted green-brown) that peeks through the snow on the banks.")]
+        public Color dirtColor = new Color(0.32f, 0.31f, 0.24f);
+
+        [Tooltip("Slope in degrees below which flat ground reads as full snow.")]
+        public float snowSlopeMin = 18f;
+
+        [Tooltip("Slope in degrees above which snow gives way entirely to rock/earth.")]
+        public float snowSlopeMax = 34f;
+
+        [Tooltip("Height above the water (m) below which banks read as bare rocky/earthy shore with little snow.")]
+        public float snowShoreHeight = 0.8f;
+
+        [Tooltip("World frequency (1/m) of the snow-patch break-up noise. Higher = smaller, busier patches.")]
+        public float snowNoiseFrequency = 0.12f;
+
+        [Range(0f, 1f)]
+        [Tooltip("How strongly the noise lets earth/rock peek through the snow. 0 = even blanket, 1 = very patchy.")]
+        public float snowPatchiness = 0.45f;
+
         [Header("Lanes")]
         public Lane[] lanes;
 

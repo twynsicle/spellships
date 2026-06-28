@@ -69,40 +69,31 @@ namespace Spellships.Editor
         private const string Pirate = "Assets/Art/Quaternius/PirateKit/FBX/";
         private const string Fantasy = "Assets/Art/Quaternius/FantasyRTS/FBX/";
 
+        // AI-generated snow props (glTF). glTFast imports the .glb under its _Assets folder.
+        private const string SnowPineA = "Assets/Art/Snow/Trees/PineSnowA_Assets/selected.glb";
+        private const string SnowPineB = "Assets/Art/Snow/Trees/PineSnowB_Assets/selected.glb";
+        private const string SnowRock = "Assets/Art/Snow/Rocks/RockSnowA_Assets/selected.glb";
+
         // First-pass, to-taste table (see ArtSetup for the same "art paths in code" precedent).
         // Tune target heights / weights / bands by eyeballing scene captures.
         private static readonly Prop[] Props =
         {
-            // Near-shore tropical (pirate atlas), lining the channel banks.
-            new Prop(Pirate + "Environment_PalmTree_1.fbx", 3f, 3f, 18f, 6.0f, 0f, PirateAtlasMaterial),
-            new Prop(Pirate + "Environment_PalmTree_2.fbx", 3f, 3f, 18f, 6.5f, 0f, PirateAtlasMaterial),
-            new Prop(Pirate + "Environment_PalmTree_3.fbx", 3f, 3f, 18f, 5.5f, 0f, PirateAtlasMaterial),
-            new Prop(Pirate + "Environment_Rock_1.fbx", 2f, 3f, 18f, 1.6f, -0.15f, PirateAtlasMaterial),
-            new Prop(Pirate + "Environment_Rock_2.fbx", 2f, 3f, 18f, 1.3f, -0.15f, PirateAtlasMaterial),
-            new Prop(Pirate + "Environment_Rock_3.fbx", 1.5f, 3f, 18f, 1.1f, -0.15f, PirateAtlasMaterial),
-            new Prop(Pirate + "Environment_Rock_5.fbx", 1.5f, 3f, 18f, 1.8f, -0.2f, PirateAtlasMaterial),
+            // Snow-laden conifers are the dominant cover across the whole land, from the channel
+            // banks to the deep inland — a northern forest rather than a tropical coast.
+            new Prop(SnowPineA, 3.5f, 3f, 9999f, 6.5f, 0f, null),
+            new Prop(SnowPineB, 3.5f, 3f, 9999f, 5.5f, 0f, null),
 
-            // Shoreline clutter (band along the lower bank), for a lived-in coast. Weighted high
-            // enough to actually compete with the palms/rocks sharing this band.
-            new Prop(Pirate + "Prop_Barrel.fbx", 2.5f, 3f, 12f, 1.0f, -0.05f, PirateAtlasMaterial),
-            new Prop(Pirate + "Prop_Chest_Closed.fbx", 1.5f, 3f, 12f, 0.7f, -0.05f, PirateAtlasMaterial),
-            new Prop(Pirate + "Prop_Anchor.fbx", 1.5f, 3f, 12f, 1.2f, -0.05f, PirateAtlasMaterial),
-            new Prop(Pirate + "Environment_LargeBones.fbx", 1.2f, 3f, 12f, 1.4f, -0.1f, PirateAtlasMaterial),
-            new Prop(Pirate + "Environment_Skulls.fbx", 1.2f, 3f, 12f, 0.6f, -0.1f, PirateAtlasMaterial),
-            new Prop(Pirate + "Environment_Dock.fbx", 1.0f, 3f, 7f, 0.6f, -0.1f, PirateAtlasMaterial),
-            new Prop(Fantasy + "Barrel.fbx", 1.8f, 3f, 12f, 1.0f, -0.05f, null),
-            new Prop(Fantasy + "Crate_Stack1.fbx", 1.5f, 3f, 12f, 1.0f, -0.05f, null),
+            // Snow-capped boulder piles, with a little extra weight near the water for a rocky shore.
+            new Prop(SnowRock, 2f, 3f, 9999f, 2.2f, -0.2f, null),
+            new Prop(SnowRock, 1.5f, 3f, 12f, 1.6f, -0.2f, null),
 
-            // Inland temperate (flat-colour FBX), filling the broad land between/outside the lanes.
-            new Prop(Fantasy + "Resource_Tree1.fbx", 3f, 13f, 9999f, 5.0f, 0f, null),
-            new Prop(Fantasy + "Resource_Tree2.fbx", 3f, 13f, 9999f, 5.5f, 0f, null),
-            new Prop(Fantasy + "Resource_PineTree.fbx", 2.5f, 13f, 9999f, 6.0f, 0f, null),
-            new Prop(Fantasy + "Resource_Tree_Group.fbx", 1.5f, 13f, 9999f, 6.0f, 0f, null),
-            new Prop(Fantasy + "Rock.fbx", 1.5f, 13f, 9999f, 1.5f, -0.15f, null),
-            new Prop(Fantasy + "Rock_Group.fbx", 1f, 13f, 9999f, 2.0f, -0.15f, null),
-            new Prop(Fantasy + "Resource_Rock_1.fbx", 1.2f, 13f, 9999f, 1.2f, -0.15f, null),
-            new Prop(Fantasy + "Resource_Rock_2.fbx", 1.2f, 13f, 9999f, 1.0f, -0.15f, null),
-            new Prop(Fantasy + "Resource_Rock_3.fbx", 1f, 13f, 9999f, 1.4f, -0.15f, null),
+            // Bare grey rock accents (exposed stone) for size variety among the snow-capped piles.
+            new Prop(Fantasy + "Resource_Rock_1.fbx", 1f, 3f, 9999f, 1.2f, -0.15f, null),
+            new Prop(Fantasy + "Resource_Rock_2.fbx", 1f, 3f, 9999f, 1.0f, -0.15f, null),
+
+            // Sparse generic crates/barrels near the water — a faint frontier-camp lived-in touch.
+            new Prop(Fantasy + "Barrel.fbx", 0.7f, 3f, 12f, 1.0f, -0.05f, null),
+            new Prop(Fantasy + "Crate_Stack1.fbx", 0.6f, 3f, 12f, 1.0f, -0.05f, null),
         };
 
         [MenuItem("Spellships/Scatter Decoration")]

@@ -111,3 +111,7 @@ InitTestScene*.unity*
 # Note: .claude/settings.json, .mcp.json, CLAUDE.md, .editorconfig and Tools/*.ps1
 # are intentionally tracked and shared via the repo.
 /Tools/results/
+
+# Unity AI asset-generation scratch cache (raw model outputs keyed by GUID; the
+# imported results live under Assets/ and are tracked there).
+/GeneratedAssets/
