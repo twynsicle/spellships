@@ -75,12 +75,18 @@ namespace Spellships.Editor
         {
             var field = new ChannelField(map);
 
-            int nx = Mathf.Max(2, Mathf.RoundToInt(map.worldSize.x / map.gridResolution) + 1);
-            int nz = Mathf.Max(2, Mathf.RoundToInt(map.worldSize.y / map.gridResolution) + 1);
-            float originX = map.worldCenter.x - map.worldSize.x * 0.5f;
-            float originZ = map.worldCenter.y - map.worldSize.y * 0.5f;
-            float dx = map.worldSize.x / (nx - 1);
-            float dz = map.worldSize.y / (nz - 1);
+            // Bake over the playable area plus the perimeter margin where the enclosing mountains
+            // rise; the playable relief is unchanged (RimElevation is 0 inside the play rectangle).
+            float margin = Mathf.Max(0f, map.bakeMargin);
+            float sizeX = map.worldSize.x + 2f * margin;
+            float sizeZ = map.worldSize.y + 2f * margin;
+
+            int nx = Mathf.Max(2, Mathf.RoundToInt(sizeX / map.gridResolution) + 1);
+            int nz = Mathf.Max(2, Mathf.RoundToInt(sizeZ / map.gridResolution) + 1);
+            float originX = map.worldCenter.x - sizeX * 0.5f;
+            float originZ = map.worldCenter.y - sizeZ * 0.5f;
+            float dx = sizeX / (nx - 1);
+            float dz = sizeZ / (nz - 1);
 
             // The shore reads as a sand->grass gradient baked into vertex colours (drawn by
             // the TerrainShore shader), so the mesh is a single submesh with no height-based
@@ -109,7 +115,7 @@ namespace Spellships.Editor
                     // Planar world-XZ UVs so the baked shore-albedo texture (same gradient, baked
                     // top-down) lines up 1:1 with the relief. Vertex colours are kept for any tool
                     // that still wants them, but HDRP/Lit reads the texture, not vertex colour.
-                    uvs[v] = new Vector2((x - originX) / map.worldSize.x, (z - originZ) / map.worldSize.y);
+                    uvs[v] = new Vector2((x - originX) / sizeX, (z - originZ) / sizeZ);
                 }
             }
 
@@ -191,10 +197,16 @@ namespace Spellships.Editor
         {
             var field = new ChannelField(map);
 
-            int texW = 1024;
-            int texH = Mathf.Max(1, Mathf.RoundToInt(texW * map.worldSize.y / map.worldSize.x));
-            float originX = map.worldCenter.x - map.worldSize.x * 0.5f;
-            float originZ = map.worldCenter.y - map.worldSize.y * 0.5f;
+            // Cover the same play-area-plus-mountain-margin extent as the mesh; with the margin the
+            // baked area is much larger, so lift the resolution to keep the shoreline crisp.
+            float margin = Mathf.Max(0f, map.bakeMargin);
+            float sizeX = map.worldSize.x + 2f * margin;
+            float sizeZ = map.worldSize.y + 2f * margin;
+
+            int texW = margin > 0f ? 2048 : 1024;
+            int texH = Mathf.Max(1, Mathf.RoundToInt(texW * sizeZ / sizeX));
+            float originX = map.worldCenter.x - sizeX * 0.5f;
+            float originZ = map.worldCenter.y - sizeZ * 0.5f;
 
             // Slope thresholds as cosines of the surface normal's Y (1 = flat, smaller = steeper).
             float cosSnow = Mathf.Cos(map.snowSlopeMin * Mathf.Deg2Rad);
@@ -211,8 +223,8 @@ namespace Spellships.Editor
             {
                 for (int i = 0; i < texW; i++)
                 {
-                    float x = originX + (i + 0.5f) / texW * map.worldSize.x;
-                    float z = originZ + (j + 0.5f) / texH * map.worldSize.y;
+                    float x = originX + (i + 0.5f) / texW * sizeX;
+                    float z = originZ + (j + 0.5f) / texH * sizeZ;
                     float y = field.HeightAt(new Vector2(x, z));
 
                     // Snow blankets flat ground and thins on slopes (read from the height-field

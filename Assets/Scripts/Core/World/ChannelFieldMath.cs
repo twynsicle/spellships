@@ -119,5 +119,45 @@ namespace Spellships.World
 
             return n * hillHeight * env;
         }
+
+        /// <summary>
+        /// Additive elevation for the enclosing mountain ring baked in the margin *outside* the
+        /// playable rectangle, so the relief rises into snowy peaks that occlude the open-water
+        /// horizon. Exactly 0 inside the rectangle (and for the first <paramref name="rimStart"/>
+        /// metres past its edge), so the play area's relief is untouched; rises over
+        /// <paramref name="rimRamp"/> metres to a jagged ridge that never drops below a floor
+        /// (so the ring always hides the ocean). Pure/deterministic, matching the other terms.
+        /// </summary>
+        /// <param name="halfX">Playable half-extent in X (worldSize.x * 0.5).</param>
+        /// <param name="halfZ">Playable half-extent in Z (worldSize.y * 0.5).</param>
+        /// <param name="jitter">0 = a smooth even wall; 1 = the ridge noise can cut the height to the floor.</param>
+        public static float RimElevation(float x, float z, float centerX, float centerZ,
+            float halfX, float halfZ, float rimStart, float rimRamp, float rimHeight,
+            float rimFrequency, float jitter, float offsetX, float offsetZ)
+        {
+            if (rimHeight <= 0f)
+            {
+                return 0f;
+            }
+
+            // Chebyshev-style distance *outside* the play rectangle: 0 within it, growing past each edge.
+            float dxOut = Mathf.Max(0f, Mathf.Abs(x - centerX) - halfX);
+            float dzOut = Mathf.Max(0f, Mathf.Abs(z - centerZ) - halfZ);
+            float outside = Mathf.Sqrt(dxOut * dxOut + dzOut * dzOut);
+            if (outside <= rimStart)
+            {
+                return 0f;
+            }
+
+            float env = Mathf.SmoothStep(0f, 1f, (outside - rimStart) / Mathf.Max(1e-4f, rimRamp));
+
+            float o1 = Mathf.PerlinNoise(x * rimFrequency + offsetX, z * rimFrequency + offsetZ);
+            float o2 = Mathf.PerlinNoise(x * 2.1f * rimFrequency + offsetX, z * 2.1f * rimFrequency + offsetZ);
+            float n = Mathf.Clamp01((o1 + 0.5f * o2) / 1.5f);
+            // Keep a floor (1 - jitter) so even the noise's troughs stay tall enough to occlude the horizon.
+            float ridge = Mathf.Lerp(1f - Mathf.Clamp01(jitter), 1f, n);
+
+            return rimHeight * env * ridge;
+        }
     }
 }

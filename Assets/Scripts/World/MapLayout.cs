@@ -122,6 +122,31 @@ namespace Spellships.World
         [Tooltip("How strongly the noise lets earth/rock peek through the snow. 0 = even blanket, 1 = very patchy.")]
         public float snowPatchiness = 0.45f;
 
+        [Header("Enclosing mountains (perimeter)")]
+        [Tooltip("Metres of extra terrain baked beyond World Size on every side. The playable area is " +
+                 "unchanged; this margin is where the enclosing mountains rise to hide the open-water horizon. " +
+                 "Larger = a wider, deeper mountain backdrop (and a heavier baked mesh). 0 = no margin/ring.")]
+        public float bakeMargin = 200f;
+
+        [Tooltip("Metres outside the playable rectangle before the mountains begin rising, so the flat shelf " +
+                 "between the play area and the slopes stays thin.")]
+        public float rimStart = 8f;
+
+        [Tooltip("Metres over which the mountains ramp from the shelf up to full height.")]
+        public float rimRamp = 150f;
+
+        [Tooltip("Peak height (m) of the enclosing mountains above the water — tall enough to occlude the " +
+                 "horizon ocean from the play camera. 0 disables the ring (back to open water to the skybox).")]
+        public float rimHeight = 58f;
+
+        [Tooltip("World frequency (1/m) of the mountain ridge noise. Lower = broad massifs; higher = busier peaks.")]
+        public float rimFrequency = 0.011f;
+
+        [Range(0f, 1f)]
+        [Tooltip("How deeply the ridge noise cuts the mountains' height (0 = a smooth even wall, 1 = deep " +
+                 "valleys between peaks). A floor is kept so the ring always occludes the horizon.")]
+        public float rimJitter = 0.5f;
+
         [Header("Lanes")]
         public Lane[] lanes;
 
