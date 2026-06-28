@@ -1,3 +1,5 @@
+// Editor-only: this is dev tooling for the HudSandbox scene, never part of a player build.
+#if UNITY_EDITOR
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -80,3 +82,4 @@ namespace Spellships.UI
         }
     }
 }
+#endif
