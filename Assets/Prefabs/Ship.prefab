@@ -1,5 +1,129 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1062503409217824743
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7470692643143293413}
+  m_Layer: 0
+  m_Name: Muzzle
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7470692643143293413
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1062503409217824743}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0.64695257, z: -0, w: 0.7625302}
+  m_LocalPosition: {x: -17.064833, y: 15.52523, z: -22.567104}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 946962688729669506}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &4062575513644282523
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5906342865786728150}
+  m_Layer: 0
+  m_Name: Muzzle
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5906342865786728150
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4062575513644282523}
+  serializedVersion: 2
+  m_LocalRotation: {x: -3.5914273e-17, y: -0.9999767, z: -1.1051912e-16, w: -0.0068353117}
+  m_LocalPosition: {x: 0.58716583, y: 15.52523, z: -68.33288}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 7357183992079240519}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &4770460985191890048
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5540606701103439293}
+  m_Layer: 0
+  m_Name: Muzzle
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5540606701103439293
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4770460985191890048}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0.97161674, z: -0, w: -0.23656055}
+  m_LocalPosition: {x: 19.249926, y: 15.52523, z: -62.573616}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1267102984928628487}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &7695032050929258868
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7258797988949738762}
+  m_Layer: 0
+  m_Name: ArtilleryMuzzle
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7258797988949738762
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7695032050929258868}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.29606798, y: -0.8028935, z: -0.3555866, w: -0.37585115}
+  m_LocalPosition: {x: -7.559575, y: 19.748474, z: -19.71775}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4692111711565346120}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &8748343693216212388
 GameObject:
   m_ObjectHideFlags: 0
@@ -209,6 +333,13 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   config: {fileID: 11400000, guid: 0d13d91842ade8d42825b528aea31e83, type: 2}
   muzzle: {fileID: 0}
+  mounts:
+  - {fileID: 1755347396743719957}
+  - {fileID: 1268393115068407454}
+  - {fileID: 6647769682135184893}
+  - {fileID: 3660041294122669135}
+  maxTrackTime: 0.5
+  aimToleranceDeg: 6
 --- !u!114 &8152893442685244874
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -250,7 +381,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Spellships::Spellships.Ship.AbilityController
   ShowTopMostFoldoutHeaderGroup: 1
   config: {fileID: 11400000, guid: 6eb7c698aa1433e43bc997c5b634ea5f, type: 2}
-  muzzle: {fileID: 0}
+  muzzle: {fileID: 7258797988949738762}
   maxAimRange: 120
 --- !u!114 &930575948813158884
 MonoBehaviour:
@@ -315,6 +446,37 @@ MonoBehaviour:
   sternOffset: 2
   maxAmplitude: 0
   maxFoam: 10
+--- !u!1 &8808801375951153597
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 9142624822868986474}
+  m_Layer: 0
+  m_Name: Muzzle
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &9142624822868986474
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8808801375951153597}
+  serializedVersion: 2
+  m_LocalRotation: {x: -3.6751347e-17, y: 0.80493754, z: 1.1942709e-17, w: -0.59335965}
+  m_LocalPosition: {x: -21.289427, y: 15.525231, z: -31.978325}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4893397031012485150}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &4426611850017136665
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -469,12 +631,74 @@ PrefabInstance:
       objectReference: {fileID: 2100000, guid: c22e2598277236a48ac0bd78803cb7ec, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: 3241425655338659614, guid: 1f1c20bd999a79b45a9cb40cab78700a, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5540606701103439293}
+    - targetCorrespondingSourceObject: {fileID: -5743719506131697765, guid: 1f1c20bd999a79b45a9cb40cab78700a, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7470692643143293413}
+    - targetCorrespondingSourceObject: {fileID: -106209892519565305, guid: 1f1c20bd999a79b45a9cb40cab78700a, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 9142624822868986474}
+    - targetCorrespondingSourceObject: {fileID: -2632481687046673058, guid: 1f1c20bd999a79b45a9cb40cab78700a, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5906342865786728150}
+    - targetCorrespondingSourceObject: {fileID: -255642243736332975, guid: 1f1c20bd999a79b45a9cb40cab78700a, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7258797988949738762}
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 1f1c20bd999a79b45a9cb40cab78700a, type: 3}
       insertIndex: -1
       addedObject: {fileID: 6455821471932190384}
+    - targetCorrespondingSourceObject: {fileID: -8236636415873025162, guid: 1f1c20bd999a79b45a9cb40cab78700a, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1755347396743719957}
+    - targetCorrespondingSourceObject: {fileID: 8815651143260347696, guid: 1f1c20bd999a79b45a9cb40cab78700a, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1268393115068407454}
+    - targetCorrespondingSourceObject: {fileID: -8733881494967037478, guid: 1f1c20bd999a79b45a9cb40cab78700a, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6647769682135184893}
+    - targetCorrespondingSourceObject: {fileID: 6382231171077503966, guid: 1f1c20bd999a79b45a9cb40cab78700a, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3660041294122669135}
+    - targetCorrespondingSourceObject: {fileID: -8402620321195482859, guid: 1f1c20bd999a79b45a9cb40cab78700a, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3459270510647695213}
   m_SourcePrefab: {fileID: 100100000, guid: 1f1c20bd999a79b45a9cb40cab78700a, type: 3}
+--- !u!4 &946962688729669506 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -5743719506131697765, guid: 1f1c20bd999a79b45a9cb40cab78700a, type: 3}
+  m_PrefabInstance: {fileID: 4426611850017136665}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &1267102984928628487 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3241425655338659614, guid: 1f1c20bd999a79b45a9cb40cab78700a, type: 3}
+  m_PrefabInstance: {fileID: 4426611850017136665}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &3521791644931791727 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -8236636415873025162, guid: 1f1c20bd999a79b45a9cb40cab78700a, type: 3}
+  m_PrefabInstance: {fileID: 4426611850017136665}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1755347396743719957
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3521791644931791727}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 681374aa627ff8343abbeea9ac0c6e67, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spellships::Spellships.Combat.CannonMount
+  turret: {fileID: 1267102984928628487}
+  muzzle: {fileID: 5540606701103439293}
+  arcHalfAngle: 65
+  traverseSpeed: 150
+  restReturnSpeed: 70
 --- !u!1 &3580104245615222088 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 1f1c20bd999a79b45a9cb40cab78700a, type: 3}
@@ -494,8 +718,113 @@ MonoBehaviour:
   m_EditorClassIdentifier: Spellships::Spellships.Ship.BobOnWater
   heaveScale: 0.6
   tiltScale: 0.5
+  recoilStiffness: 90
+  recoilDamping: 10
+--- !u!1 &3894937821661905164 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -8402620321195482859, guid: 1f1c20bd999a79b45a9cb40cab78700a, type: 3}
+  m_PrefabInstance: {fileID: 4426611850017136665}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &3459270510647695213
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3894937821661905164}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8777f0e153d5bf4ebab7c27340ebf73, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spellships::Spellships.Ship.ArtilleryGunElevation
+  abilities: {fileID: 7762634300839593488}
+  barrel: {fileID: 4692111711565346120}
+  slot: 1
+  raisedPitch: -35
+  tiltSpeed: 160
 --- !u!4 &4243733882042779634 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 1f1c20bd999a79b45a9cb40cab78700a, type: 3}
+  m_PrefabInstance: {fileID: 4426611850017136665}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &4297974511051977155 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -8733881494967037478, guid: 1f1c20bd999a79b45a9cb40cab78700a, type: 3}
+  m_PrefabInstance: {fileID: 4426611850017136665}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &6647769682135184893
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4297974511051977155}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 681374aa627ff8343abbeea9ac0c6e67, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spellships::Spellships.Combat.CannonMount
+  turret: {fileID: 4893397031012485150}
+  muzzle: {fileID: 9142624822868986474}
+  arcHalfAngle: 65
+  traverseSpeed: 150
+  restReturnSpeed: 70
+--- !u!4 &4692111711565346120 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -255642243736332975, guid: 1f1c20bd999a79b45a9cb40cab78700a, type: 3}
+  m_PrefabInstance: {fileID: 4426611850017136665}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &4893397031012485150 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -106209892519565305, guid: 1f1c20bd999a79b45a9cb40cab78700a, type: 3}
+  m_PrefabInstance: {fileID: 4426611850017136665}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &5132133284037459241 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 8815651143260347696, guid: 1f1c20bd999a79b45a9cb40cab78700a, type: 3}
+  m_PrefabInstance: {fileID: 4426611850017136665}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1268393115068407454
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5132133284037459241}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 681374aa627ff8343abbeea9ac0c6e67, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spellships::Spellships.Combat.CannonMount
+  turret: {fileID: 946962688729669506}
+  muzzle: {fileID: 7470692643143293413}
+  arcHalfAngle: 65
+  traverseSpeed: 150
+  restReturnSpeed: 70
+--- !u!1 &7348820614354934727 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 6382231171077503966, guid: 1f1c20bd999a79b45a9cb40cab78700a, type: 3}
+  m_PrefabInstance: {fileID: 4426611850017136665}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &3660041294122669135
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7348820614354934727}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 681374aa627ff8343abbeea9ac0c6e67, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spellships::Spellships.Combat.CannonMount
+  turret: {fileID: 7357183992079240519}
+  muzzle: {fileID: 5906342865786728150}
+  arcHalfAngle: 65
+  traverseSpeed: 150
+  restReturnSpeed: 70
+--- !u!4 &7357183992079240519 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -2632481687046673058, guid: 1f1c20bd999a79b45a9cb40cab78700a, type: 3}
   m_PrefabInstance: {fileID: 4426611850017136665}
   m_PrefabAsset: {fileID: 0}

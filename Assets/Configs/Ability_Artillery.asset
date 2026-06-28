@@ -16,16 +16,17 @@ MonoBehaviour:
   keyLabel: 1
   icon: {fileID: 2800000, guid: f499c4dd2efca63438a22c921047daf2, type: 3}
   cooldown: 15
-  activeDuration: 0
+  activeDuration: 1.7
   projectilePrefab: {fileID: 5599624188522313546, guid: 34aa85508555c0942a6c16d047426056, type: 3}
   projectileSpeed: 18
   projectileLifetime: 0.4
   damage: 8
-  shotCount: 3
+  shotCount: 4
   shotInterval: 0.5
   arcHeight: 14
   aoeRadius: 5
   aoeDamage: 40
+  recoilImpulse: 60
   projectileCount: 30
   radialLaunchPitch: 18
   speedMultiplier: 2

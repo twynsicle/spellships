@@ -41,9 +41,13 @@ namespace Spellships.Ship
         // Replicated per-slot timer state (server writes, owner reads for the HUD).
         private readonly NetworkList<AbilityTimer> slots = new NetworkList<AbilityTimer>();
 
+        // The artillery flash is the broadside one scaled up — a bigger gun, a bigger plume.
+        private const float ArtilleryMuzzleScale = 2.2f;
+
         private Combatant combatant;
         private WeaponController weapon;
         private Health health;
+        private BobOnWater bob;
         private AbilityConfig[] abilities;
 
         // Slot index (1-4) whose ability is a Speed Boost, or -1 if the loadout has none.
@@ -64,6 +68,7 @@ namespace Spellships.Ship
             combatant = GetComponent<Combatant>();
             weapon = GetComponent<WeaponController>();
             health = GetComponent<Health>();
+            bob = GetComponentInChildren<BobOnWater>();
 
             if (RequireReference.Missing(this, config))
             {
@@ -363,6 +368,27 @@ namespace Spellships.Ship
             shell.GetComponent<NetworkObject>().Spawn(destroyWithScene: true);
             shell.GetComponent<ArtilleryProjectile>().Initialize(
                 velocity, combatant.Team.Value, combatant.CombatantId, cfg.aoeRadius, cfg.aoeDamage, aimPoint.y);
+
+            // A big flash up the barrel, and a stern kick on the owner to sell the recoil.
+            PlayMuzzleFlashRpc(origin, velocity.normalized, ArtilleryMuzzleScale);
+            if (cfg.recoilImpulse > 0f)
+            {
+                ApplyRecoilRpc(cfg.recoilImpulse);
+            }
+        }
+
+        [Rpc(SendTo.Everyone)]
+        private void PlayMuzzleFlashRpc(Vector3 position, Vector3 direction, float scale)
+        {
+            ImpactVfxPool.Instance?.PlayMuzzle(position, direction, scale);
+        }
+
+        // Cosmetic recoil kick on every peer (the offset lives on the un-networked Visual, so a
+        // server-only or owner-only kick wouldn't be seen elsewhere).
+        [Rpc(SendTo.Everyone)]
+        private void ApplyRecoilRpc(float pitchImpulse)
+        {
+            bob?.AddRecoilKick(pitchImpulse);
         }
 
         private void FireRadialBurst(AbilityConfig cfg)

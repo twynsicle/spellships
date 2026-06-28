@@ -30,12 +30,18 @@ namespace Spellships.Combat
         [SerializeField] private GameObject woodHitPrefab;
         [SerializeField] private int woodPoolSize = 24;
 
+        [Header("Muzzle flash")]
+        [SerializeField] private GameObject muzzleFlashPrefab;
+        [SerializeField] private int muzzlePoolSize = 24;
+
         public static ImpactVfxPool Instance { get; private set; }
 
         private ParticleSystem[] waterPool;
         private ParticleSystem[] woodPool;
+        private ParticleSystem[] muzzlePool;
         private int waterCursor;
         private int woodCursor;
+        private int muzzleCursor;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetState() => Instance = null;
@@ -45,6 +51,7 @@ namespace Spellships.Combat
             Instance = this;
             waterPool = Build(waterSplashPrefab, waterPoolSize, "water");
             woodPool = Build(woodHitPrefab, woodPoolSize, "wood");
+            muzzlePool = Build(muzzleFlashPrefab, muzzlePoolSize, "muzzle");
         }
 
         private void OnDestroy()
@@ -93,7 +100,16 @@ namespace Spellships.Combat
             }
         }
 
-        private static void Emit(ParticleSystem[] pool, ref int cursor, Vector3 position, Quaternion rotation)
+        /// <summary>Plays a cannon muzzle flash at <paramref name="position"/> pointing along
+        /// <paramref name="direction"/>, scaled by <paramref name="scale"/> (1 = a broadside gun,
+        /// larger for the artillery piece). Fired on every peer from the shot itself.</summary>
+        public void PlayMuzzle(Vector3 position, Vector3 direction, float scale)
+        {
+            Quaternion rot = direction.sqrMagnitude > 1e-4f ? Quaternion.LookRotation(direction) : Quaternion.identity;
+            Emit(muzzlePool, ref muzzleCursor, position, rot, scale);
+        }
+
+        private static void Emit(ParticleSystem[] pool, ref int cursor, Vector3 position, Quaternion rotation, float scale = 1f)
         {
             if (pool == null)
             {
@@ -108,6 +124,7 @@ namespace Spellships.Combat
             }
 
             ps.transform.SetPositionAndRotation(position, rotation);
+            ps.transform.localScale = Vector3.one * scale;
             ps.Play();
         }
     }

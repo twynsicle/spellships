@@ -26802,6 +26802,8 @@ MonoBehaviour:
   waterPoolSize: 40
   woodHitPrefab: {fileID: 1979137927179034914, guid: 7ccf6a2433c72b642b6ad05efbfae17f, type: 3}
   woodPoolSize: 24
+  muzzleFlashPrefab: {fileID: 8843154753991416095, guid: d229d63549ae8e249b32d43a1d7a028f, type: 3}
+  muzzlePoolSize: 24
 --- !u!1001 &1776746450
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -32185,6 +32187,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Spellships::Spellships.Ship.BobOnWater
   heaveScale: 0.5
   tiltScale: 0.3
+  recoilStiffness: 90
+  recoilDamping: 10
 --- !u!1001 &2046240640853987685
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -32458,6 +32462,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Spellships::Spellships.Ship.BobOnWater
   heaveScale: 0.5
   tiltScale: 0.3
+  recoilStiffness: 90
+  recoilDamping: 10
 --- !u!4 &6936060737649619857
 Transform:
   m_ObjectHideFlags: 0
