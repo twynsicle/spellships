@@ -36,6 +36,13 @@ MonoBehaviour:
   snowShoreHeight: 1.2
   snowNoiseFrequency: 0.12
   snowPatchiness: 0.72
+  bakeMargin: 200
+  marginGridResolution: 8
+  rimStart: 8
+  rimRamp: 150
+  rimHeight: 58
+  rimFrequency: 0.011
+  rimJitter: 0.5
   lanes:
   - name: Mid
     waypoints:

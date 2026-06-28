@@ -128,6 +128,10 @@ namespace Spellships.World
                  "Larger = a wider, deeper mountain backdrop (and a heavier baked mesh). 0 = no margin/ring.")]
         public float bakeMargin = 200f;
 
+        [Tooltip("Metres between terrain vertices in the mountain margin (outside the play area). Coarser than " +
+                 "Grid Resolution to keep the enclosing ring cheap — the distant mountains don't need fine detail.")]
+        public float marginGridResolution = 8f;
+
         [Tooltip("Metres outside the playable rectangle before the mountains begin rising, so the flat shelf " +
                  "between the play area and the slopes stays thin.")]
         public float rimStart = 8f;

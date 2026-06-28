@@ -24,6 +24,7 @@ namespace Spellships.Editor
     {
         private const string MapAssetPath = "Assets/Configs/MapLayout.asset";
         private const string MeshAssetPath = "Assets/Generated/WorldTerrain.mesh";
+        private const string ColliderMeshAssetPath = "Assets/Generated/WorldTerrainCollider.mesh";
         private const string ShoreMaterialPath = "Assets/Materials/TerrainShore.mat";
         private const string ShoreTexturePath = "Assets/Generated/TerrainShoreAlbedo.png";
 
@@ -44,8 +45,14 @@ namespace Spellships.Editor
                 return;
             }
 
-            Mesh mesh = BuildMesh(map);
-            SaveMesh(mesh);
+            Mesh mesh = BuildVisualMesh(map);
+            SaveMesh(mesh, MeshAssetPath);
+
+            // Ships never leave the playable channels (soft push-back keeps them in) and the perimeter
+            // mountains need no collision, so the collider is a separate lean mesh over just the play
+            // area at full resolution rather than the heavy graded visual mesh (incl. the mountain ring).
+            Mesh collider = BuildColliderMesh(map);
+            SaveMesh(collider, ColliderMeshAssetPath);
 
             Texture2D shoreAlbedo = BakeShoreTexture(map);
             Material shore = LoadOrCreateShoreMaterial(shoreAlbedo);
@@ -57,7 +64,7 @@ namespace Spellships.Editor
             // slot 0) so a prior two-submesh bake's second slot can't linger as a dangling
             // material reference on the now single-submesh mesh.
             Ensure<MeshRenderer>(terrain).sharedMaterials = new[] { shore };
-            Ensure<MeshCollider>(terrain).sharedMesh = mesh;
+            Ensure<MeshCollider>(terrain).sharedMesh = collider;
 
             BuildWater(map);
 
@@ -71,26 +78,68 @@ namespace Spellships.Editor
             Debug.Log($"TerrainBaker: baked {mesh.vertexCount} vertices from '{map.name}'.");
         }
 
-        private static Mesh BuildMesh(MapLayout map)
+        // Visual mesh over the full bake extent (play area + mountain margin), graded so the play area
+        // keeps fine resolution for crisp shores while the distant mountain margin uses a coarser grid.
+        private static Mesh BuildVisualMesh(MapLayout map)
+        {
+            float margin = Mathf.Max(0f, map.bakeMargin);
+            float fine = Mathf.Max(0.01f, map.gridResolution);
+            float coarse = Mathf.Max(fine, map.marginGridResolution);
+            float[] xs = GradedAxis(map.worldCenter.x, map.worldSize.x * 0.5f, margin, fine, coarse);
+            float[] zs = GradedAxis(map.worldCenter.y, map.worldSize.y * 0.5f, margin, fine, coarse);
+            return BuildGridMesh(map, xs, zs, "WorldTerrain");
+        }
+
+        // Collision mesh over just the playable rectangle at full resolution (no margin), so physics
+        // carries only what ships/projectiles reach — not the ~100k-vert mountain ring.
+        private static Mesh BuildColliderMesh(MapLayout map)
+        {
+            float fine = Mathf.Max(0.01f, map.gridResolution);
+            float[] xs = GradedAxis(map.worldCenter.x, map.worldSize.x * 0.5f, 0f, fine, fine);
+            float[] zs = GradedAxis(map.worldCenter.y, map.worldSize.y * 0.5f, 0f, fine, fine);
+            return BuildGridMesh(map, xs, zs, "WorldTerrainCollider");
+        }
+
+        // Sorted sample coordinates along one axis: fine spacing across the playable span
+        // [center +/- halfPlay], then coarse spacing out through the margin to +/- (halfPlay + margin).
+        // The fine block is identical regardless of margin, so the collider's play-area vertices line
+        // up exactly with the visual mesh's there.
+        private static float[] GradedAxis(float center, float halfPlay, float margin, float fine, float coarse)
+        {
+            var coords = new List<float>();
+            int nFine = Mathf.Max(1, Mathf.RoundToInt(2f * halfPlay / fine));
+            float fineStep = 2f * halfPlay / nFine;
+            for (int i = 0; i <= nFine; i++)
+            {
+                coords.Add(center - halfPlay + i * fineStep);
+            }
+
+            if (margin > 0f)
+            {
+                int nCoarse = Mathf.Max(1, Mathf.RoundToInt(margin / coarse));
+                float coarseStep = margin / nCoarse;
+                for (int i = 1; i <= nCoarse; i++)
+                {
+                    coords.Add(center + halfPlay + i * coarseStep);
+                    coords.Add(center - halfPlay - i * coarseStep);
+                }
+            }
+
+            coords.Sort();
+            return coords.ToArray();
+        }
+
+        // Builds a structured (but not necessarily uniform) grid mesh from explicit X/Z sample lines.
+        // The shore reads as a sand->grass gradient baked into vertex colours and into the planar-UV
+        // albedo texture, so it stays a single submesh with no height-based triangle split.
+        private static Mesh BuildGridMesh(MapLayout map, float[] xs, float[] zs, string name)
         {
             var field = new ChannelField(map);
+            int nx = xs.Length, nz = zs.Length;
+            float originX = xs[0], originZ = zs[0];
+            float spanX = Mathf.Max(1e-4f, xs[nx - 1] - xs[0]);
+            float spanZ = Mathf.Max(1e-4f, zs[nz - 1] - zs[0]);
 
-            // Bake over the playable area plus the perimeter margin where the enclosing mountains
-            // rise; the playable relief is unchanged (RimElevation is 0 inside the play rectangle).
-            float margin = Mathf.Max(0f, map.bakeMargin);
-            float sizeX = map.worldSize.x + 2f * margin;
-            float sizeZ = map.worldSize.y + 2f * margin;
-
-            int nx = Mathf.Max(2, Mathf.RoundToInt(sizeX / map.gridResolution) + 1);
-            int nz = Mathf.Max(2, Mathf.RoundToInt(sizeZ / map.gridResolution) + 1);
-            float originX = map.worldCenter.x - sizeX * 0.5f;
-            float originZ = map.worldCenter.y - sizeZ * 0.5f;
-            float dx = sizeX / (nx - 1);
-            float dz = sizeZ / (nz - 1);
-
-            // The shore reads as a sand->grass gradient baked into vertex colours (drawn by
-            // the TerrainShore shader), so the mesh is a single submesh with no height-based
-            // triangle split: the blend band, not a triangle boundary, draws the coastline.
             float band = Mathf.Max(0.0001f, map.shoreBlend);
             float bandLo = map.waterY + map.sandHeight - band;
             float bandHi = map.waterY + map.sandHeight + band;
@@ -102,8 +151,8 @@ namespace Spellships.Editor
             {
                 for (int i = 0; i < nx; i++)
                 {
-                    float x = originX + i * dx;
-                    float z = originZ + j * dz;
+                    float x = xs[i];
+                    float z = zs[j];
                     float y = field.HeightAt(new Vector2(x, z));
                     int v = j * nx + i;
                     vertices[v] = new Vector3(x, y, z);
@@ -112,10 +161,9 @@ namespace Spellships.Editor
                     float grassWeight = t * t * (3f - 2f * t);
                     colors[v] = Color.Lerp(map.sandColor, map.grassColor, grassWeight).linear;
 
-                    // Planar world-XZ UVs so the baked shore-albedo texture (same gradient, baked
-                    // top-down) lines up 1:1 with the relief. Vertex colours are kept for any tool
-                    // that still wants them, but HDRP/Lit reads the texture, not vertex colour.
-                    uvs[v] = new Vector2((x - originX) / sizeX, (z - originZ) / sizeZ);
+                    // Planar world-XZ UVs (over the full bake extent) so the baked shore-albedo texture
+                    // lines up 1:1 with the relief. HDRP/Lit reads the texture, not vertex colour.
+                    uvs[v] = new Vector2((x - originX) / spanX, (z - originZ) / spanZ);
                 }
             }
 
@@ -138,7 +186,7 @@ namespace Spellships.Editor
                 }
             }
 
-            var mesh = new Mesh { name = "WorldTerrain", indexFormat = IndexFormat.UInt32 };
+            var mesh = new Mesh { name = name, indexFormat = IndexFormat.UInt32 };
             mesh.SetVertices(vertices);
             mesh.SetColors(colors);
             mesh.SetUVs(0, uvs);
@@ -148,7 +196,7 @@ namespace Spellships.Editor
             return mesh;
         }
 
-        private static void SaveMesh(Mesh mesh)
+        private static void SaveMesh(Mesh mesh, string path)
         {
             if (!AssetDatabase.IsValidFolder("Assets/Generated"))
             {
@@ -157,8 +205,8 @@ namespace Spellships.Editor
 
             // The Bake() caller re-points the MeshFilter/MeshCollider at the new mesh, so
             // replacing the asset outright (rather than mutating it) is safe.
-            AssetDatabase.DeleteAsset(MeshAssetPath);
-            AssetDatabase.CreateAsset(mesh, MeshAssetPath);
+            AssetDatabase.DeleteAsset(path);
+            AssetDatabase.CreateAsset(mesh, path);
         }
 
         // Stock HDRP/Lit driven by the baked shore-albedo texture. Modified in place so the
