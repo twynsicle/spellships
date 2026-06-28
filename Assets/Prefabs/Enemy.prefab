@@ -229,7 +229,7 @@ MonoBehaviour:
   regionSize: {x: 7, y: 16}
   sternOffset: 2
   maxAmplitude: 0
-  maxFoam: 10
+  maxFoam: 4
 --- !u!1001 &2648734792811616444
 PrefabInstance:
   m_ObjectHideFlags: 0
