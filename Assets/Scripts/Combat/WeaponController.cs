@@ -41,12 +41,20 @@ namespace Spellships.Combat
             "cap elapses). The shot itself is aimed at the target; this only gates the swing delay.")]
         [SerializeField] private float aimToleranceDeg = 6f;
 
+        [Tooltip("How often (seconds) each cannon re-picks its target. The turret keeps traversing " +
+            "toward the cached target every frame; only the nearest-in-arc search is throttled, so the " +
+            "cosmetic tracking on remote peers doesn't scan every combatant every frame.")]
+        [SerializeField] private float targetScanInterval = 0.1f;
+
         private Combatant combatant;
         private float cooldownRemaining;
 
-        // Per-mount firing state (broadside mode, server only).
+        // Per-mount state (broadside mode). mountTarget is the throttled scan result, kept on every
+        // peer so turrets traverse; cooldown/track are the server-only firing timers.
+        private Combatant[] mountTarget;
         private float[] mountCooldown;
         private float[] mountTrack;
+        private float scanTimer;
 
         // Cached so the per-frame target scan doesn't allocate a new closure each call.
         private Func<Combatant, Vector3> positionOf;
@@ -86,6 +94,7 @@ namespace Spellships.Combat
 
             if (Broadside)
             {
+                mountTarget = new Combatant[mounts.Length];
                 mountCooldown = new float[mounts.Length];
                 mountTrack = new float[mounts.Length];
                 foreach (CannonMount mount in mounts)
@@ -135,9 +144,18 @@ namespace Spellships.Combat
         }
 
         // Each mount tracks the nearest enemy in its arc on every peer (so turrets swing for
-        // remote players); the server additionally runs the per-mount cooldown and fires.
+        // remote players); the server additionally runs the per-mount cooldown and fires. The
+        // target search is throttled (the turret still traverses toward the cached target every
+        // frame), so the cosmetic tracking doesn't scan every combatant every frame on every peer.
         private void UpdateBroadside(float dt, bool server)
         {
+            scanTimer -= dt;
+            bool rescan = scanTimer <= 0f;
+            if (rescan)
+            {
+                scanTimer = targetScanInterval;
+            }
+
             for (int i = 0; i < mounts.Length; i++)
             {
                 CannonMount mount = mounts[i];
@@ -146,28 +164,15 @@ namespace Spellships.Combat
                     continue;
                 }
 
-                Combatant target = FindTargetInArc(mount);
-                if (target != null)
+                if (rescan)
                 {
-                    float aimError = mount.TrackToward(target.transform.position, dt);
-                    if (server)
-                    {
-                        mountCooldown[i] -= dt;
-                        mountTrack[i] += dt;
-                        bool aimed = aimError <= aimToleranceDeg || mountTrack[i] >= maxTrackTime;
-                        if (mountCooldown[i] <= 0f && aimed)
-                        {
-                            // Fire down the barrel (the lever direction), so the shot and flash leave
-                            // the visible muzzle rather than snapping onto a perfectly-aimed vector.
-                            Vector3 origin = mount.MuzzlePosition;
-                            FireShot(origin, mount.MuzzleDirection);
-                            mountCooldown[i] = config.fireCooldown;
-                            mountTrack[i] = 0f;
-                            OnFired?.Invoke();
-                        }
-                    }
+                    mountTarget[i] = FindTargetInArc(mount);
                 }
-                else
+
+                // A concrete Combatant field, so Unity's destroyed-object == null applies: a target
+                // that despawned between scans reads null and the gun swings back to rest.
+                Combatant target = mountTarget[i];
+                if (target == null)
                 {
                     mount.ReturnToRest(dt);
                     if (server)
@@ -175,6 +180,34 @@ namespace Spellships.Combat
                         mountCooldown[i] -= dt;
                         mountTrack[i] = 0f;
                     }
+                    continue;
+                }
+
+                float aimError = mount.TrackToward(target.transform.position, dt);
+                if (!server)
+                {
+                    continue;
+                }
+
+                mountCooldown[i] -= dt;
+                if (mountCooldown[i] > 0f)
+                {
+                    // Still reloading: don't count this as time spent tracking, so maxTrackTime
+                    // measures only the swing-onto-target delay, not the reload.
+                    mountTrack[i] = 0f;
+                    continue;
+                }
+
+                mountTrack[i] += dt;
+                if (aimError <= aimToleranceDeg || mountTrack[i] >= maxTrackTime)
+                {
+                    // Aim the shot straight at the target. The turret swing is cosmetic, so a fast
+                    // crossing target is still hit even when the barrel hasn't fully caught up.
+                    Vector3 origin = mount.MuzzlePosition;
+                    FireShot(origin, target.transform.position - origin);
+                    mountCooldown[i] = config.fireCooldown;
+                    mountTrack[i] = 0f;
+                    OnFired?.Invoke();
                 }
             }
         }

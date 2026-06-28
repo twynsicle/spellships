@@ -318,6 +318,15 @@ namespace Spellships.Ship
                 return;
             }
 
+            // A broadside fires several guns within one reload window; restamp only when the pip
+            // has recharged, so slot 0 shows one representative gun's cadence instead of snapping
+            // back to full on every shot (and we avoid a NetworkList write per gun). For a
+            // single-muzzle weapon the slot is already Ready when it fires, so this is a no-op.
+            if (slots[0].Phase == AbilityPhase.Cooling)
+            {
+                return;
+            }
+
             double now = NetworkManager.ServerTime.Time;
             slots[0] = new AbilityTimer
             {
