@@ -1,5 +1,6 @@
 // Editor-only: this is dev tooling for the HudSandbox scene, never part of a player build.
 #if UNITY_EDITOR
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -54,13 +55,33 @@ namespace Spellships.UI
                 // Representative overlay colours, matching HudController.
                 var cooling = new Color(0.02f, 0.04f, 0.07f, 0.8f);
                 var active = new Color(0.35f, 0.68f, 1f, 0.72f);
+                // Representative icon per slot so HudSandbox mirrors the live HUD (auto-attack + 4 abilities).
+                string[] iconNames = { "Icon_AutoAttack", "Icon_Artillery", "Icon_SpeedBoost", "Icon_Shield", "Icon_Pulse" };
                 for (int i = 0; i < SlotKeys.Length; i++)
                 {
                     var slot = new VisualElement { pickingMode = PickingMode.Ignore };
                     slot.AddToClassList("ability-slot");
 
+                    var icon = new VisualElement { pickingMode = PickingMode.Ignore };
+                    icon.AddToClassList("ability-slot__icon");
+                    var iconTex = i < iconNames.Length
+                        ? AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/UI/Icons/" + iconNames[i] + ".png")
+                        : null;
+                    bool hasIcon = iconTex != null;
+                    if (hasIcon)
+                    {
+                        icon.style.backgroundImage = new StyleBackground(iconTex);
+                    }
+
+                    slot.Add(icon);
+
                     var key = new Label(SlotKeys[i]) { pickingMode = PickingMode.Ignore };
                     key.AddToClassList("ability-slot__key");
+                    if (hasIcon)
+                    {
+                        key.style.display = DisplayStyle.None;
+                    }
+
                     slot.Add(key);
 
                     // Simulate a couple of slots mid-cooldown / mid-effect so the radial styling is visible

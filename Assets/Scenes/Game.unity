@@ -22382,6 +22382,7 @@ MonoBehaviour:
   mapHalfExtent: {x: 150, y: 180}
   mapCenter: {x: 0, y: 0}
   minimapTerrain: {fileID: 2800000, guid: 6bb82c86281917d4d9fa4c969a303fed, type: 3}
+  autoAttackIcon: {fileID: 2800000, guid: f8737de7c83af5b4ab381254ad90fef2, type: 3}
 --- !u!114 &1388058819
 MonoBehaviour:
   m_ObjectHideFlags: 0

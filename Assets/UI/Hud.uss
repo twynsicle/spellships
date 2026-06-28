@@ -202,6 +202,16 @@
     justify-content: center;
 }
 
+/* Ability icon, inset within the pewter frame; sits behind the cooldown sweep and countdown. */
+.ability-slot__icon {
+    position: absolute;
+    left: 5px;
+    top: 5px;
+    right: 5px;
+    bottom: 5px;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
 /* Absolute-fill + middle-center so the key glyph is dead-centre in the slot regardless of the
    font's vertical metrics (a text-sized flex child sits by its baseline, which read as off-centre). */
 .ability-slot__key {
