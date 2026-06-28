@@ -24,8 +24,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1062503409217824743}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0.64695257, z: -0, w: 0.7625302}
-  m_LocalPosition: {x: -17.064833, y: 15.52523, z: -22.567104}
+  m_LocalRotation: {x: -0, y: -1, z: -0, w: -0.00000011920929}
+  m_LocalPosition: {x: 0.000011444092, y: 27.57542, z: -62.792843}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -55,8 +55,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4062575513644282523}
   serializedVersion: 2
-  m_LocalRotation: {x: -3.5914273e-17, y: -0.9999767, z: -1.1051912e-16, w: -0.0068353117}
-  m_LocalPosition: {x: 0.58716583, y: 15.52523, z: -68.33288}
+  m_LocalRotation: {x: -3.5158008e-17, y: -1, z: -1.10762005e-16, w: -0.00000020861626}
+  m_LocalPosition: {x: 0.000009536743, y: 27.57542, z: -62.79286}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -86,8 +86,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 4770460985191890048}
   serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0.97161674, z: -0, w: -0.23656055}
-  m_LocalPosition: {x: 19.249926, y: 15.52523, z: -62.573616}
+  m_LocalRotation: {x: -0, y: -1, z: -0, w: -0.00000008940697}
+  m_LocalPosition: {x: 0.000020980835, y: 27.57542, z: -62.79283}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -117,8 +117,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7695032050929258868}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.29606798, y: -0.8028935, z: -0.3555866, w: -0.37585115}
-  m_LocalPosition: {x: -7.559575, y: 19.748474, z: -19.71775}
+  m_LocalRotation: {x: 0.122109674, y: -0.65881145, z: 0.13528591, w: 0.72990036}
+  m_LocalPosition: {x: -57.385456, y: -1.5095177, z: 5.554867}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -470,8 +470,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8808801375951153597}
   serializedVersion: 2
-  m_LocalRotation: {x: -3.6751347e-17, y: 0.80493754, z: 1.1942709e-17, w: -0.59335965}
-  m_LocalPosition: {x: -21.289427, y: 15.525231, z: -31.978325}
+  m_LocalRotation: {x: 2.2496209e-17, y: -1, z: -3.1419896e-17, w: -0.00000008940697}
+  m_LocalPosition: {x: 0.000011444092, y: 27.57542, z: -62.792843}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -503,7 +503,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 1f1c20bd999a79b45a9cb40cab78700a, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -0.15
+      value: -0.05
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 1f1c20bd999a79b45a9cb40cab78700a, type: 3}
       propertyPath: m_LocalPosition.z
@@ -716,10 +716,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3a718af1314b4f6488e1bca808f60829, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Spellships::Spellships.Ship.BobOnWater
-  heaveScale: 0.6
-  tiltScale: 0.5
-  recoilStiffness: 90
-  recoilDamping: 10
+  heaveScale: 0.4
+  tiltScale: 0.18
+  recoilRecovery: 0.7
+  maxRecoilPitch: 14
 --- !u!1 &3894937821661905164 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: -8402620321195482859, guid: 1f1c20bd999a79b45a9cb40cab78700a, type: 3}
@@ -740,8 +740,8 @@ MonoBehaviour:
   abilities: {fileID: 7762634300839593488}
   barrel: {fileID: 4692111711565346120}
   slot: 1
-  raisedPitch: -35
-  tiltSpeed: 160
+  raisedPitch: 35
+  tiltSpeed: 70
 --- !u!4 &4243733882042779634 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 1f1c20bd999a79b45a9cb40cab78700a, type: 3}

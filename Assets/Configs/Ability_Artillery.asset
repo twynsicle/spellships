@@ -26,7 +26,7 @@ MonoBehaviour:
   arcHeight: 14
   aoeRadius: 5
   aoeDamage: 40
-  recoilImpulse: 60
+  recoilImpulse: 3.5
   projectileCount: 30
   radialLaunchPitch: 18
   speedMultiplier: 2

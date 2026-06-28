@@ -40,14 +40,26 @@ namespace Spellships.Combat
         /// <summary>World point a shot leaves from (the barrel mouth).</summary>
         public Vector3 MuzzlePosition => muzzle != null ? muzzle.position : AimTransform.position;
 
-        /// <summary>World firing direction (the barrel's forward, kept horizontal).</summary>
+        /// <summary>World firing direction — the lever from the turret pivot to the barrel mouth,
+        /// kept horizontal. This is the actual way the gun points (so the shot, the flash, and the
+        /// visible barrel all agree), regardless of how the muzzle empty's own axes were authored.</summary>
         public Vector3 MuzzleDirection
         {
             get
             {
-                Vector3 dir = muzzle != null ? muzzle.forward : AimTransform.forward;
-                dir.y = 0f;
-                return dir.sqrMagnitude > 1e-6f ? dir.normalized : ShipRight();
+                if (muzzle != null && turret != null)
+                {
+                    Vector3 lever = muzzle.position - turret.position;
+                    lever.y = 0f;
+                    if (lever.sqrMagnitude > 1e-6f)
+                    {
+                        return lever.normalized;
+                    }
+                }
+
+                Vector3 f = AimTransform.forward;
+                f.y = 0f;
+                return f.sqrMagnitude > 1e-6f ? f.normalized : ShipRight();
             }
         }
 
@@ -99,6 +111,13 @@ namespace Spellships.Combat
         public void ReturnToRest(float deltaTime)
         {
             RotateYawToward(BeamCenter(), restReturnSpeed, deltaTime);
+        }
+
+        /// <summary>Snap the turret straight to its rest heading (abeam) instantly. Called at spawn so
+        /// guns start perpendicular to the hull instead of in their scattered authored poses.</summary>
+        public void SnapToRest()
+        {
+            RotateYawToward(BeamCenter(), float.MaxValue, 1f);
         }
 
         private Vector3 ShipRight()

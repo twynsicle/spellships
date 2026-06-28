@@ -76,8 +76,8 @@ namespace Spellships.Configs
         [Tooltip("Damage dealt to every opposing combatant in the blast radius.")]
         public float aoeDamage = 40f;
 
-        [Tooltip("Recoil kick per artillery shot: the angular impulse (deg/s) of a cosmetic stern-dip " +
-            "pitch that springs back, to sell the shot. 0 = no kick. Shown on every peer.")]
+        [Tooltip("Recoil per artillery shot: degrees of cosmetic stern-dip pitch added each shot " +
+            "(accumulates over a volley, eases back slowly). 0 = no kick. Shown on every peer.")]
         public float recoilImpulse = 0f;
 
         [Header("Radial burst")]

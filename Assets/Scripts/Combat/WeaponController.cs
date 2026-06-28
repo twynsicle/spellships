@@ -88,6 +88,13 @@ namespace Spellships.Combat
             {
                 mountCooldown = new float[mounts.Length];
                 mountTrack = new float[mounts.Length];
+                foreach (CannonMount mount in mounts)
+                {
+                    if (mount != null)
+                    {
+                        mount.SnapToRest();
+                    }
+                }
             }
         }
 
@@ -150,8 +157,10 @@ namespace Spellships.Combat
                         bool aimed = aimError <= aimToleranceDeg || mountTrack[i] >= maxTrackTime;
                         if (mountCooldown[i] <= 0f && aimed)
                         {
+                            // Fire down the barrel (the lever direction), so the shot and flash leave
+                            // the visible muzzle rather than snapping onto a perfectly-aimed vector.
                             Vector3 origin = mount.MuzzlePosition;
-                            FireShot(origin, target.transform.position - origin);
+                            FireShot(origin, mount.MuzzleDirection);
                             mountCooldown[i] = config.fireCooldown;
                             mountTrack[i] = 0f;
                             OnFired?.Invoke();

@@ -42,7 +42,7 @@ namespace Spellships.Ship
         private readonly NetworkList<AbilityTimer> slots = new NetworkList<AbilityTimer>();
 
         // The artillery flash is the broadside one scaled up — a bigger gun, a bigger plume.
-        private const float ArtilleryMuzzleScale = 2.2f;
+        private const float ArtilleryMuzzleScale = 3.5f;
 
         private Combatant combatant;
         private WeaponController weapon;
