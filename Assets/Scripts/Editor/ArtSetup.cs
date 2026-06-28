@@ -45,16 +45,11 @@ namespace Spellships.Editor
         {
             EnsureAtlasMaterial();
 
+            // The player Ship is no longer a Quaternius model — it uses the AncientWaves warship
+            // (Assets/Art/AncientWaves/PlayerShip.fbx), wired by hand with its broadside cannons —
+            // so it is deliberately absent here and this tool must not touch it.
             var swaps = new[]
             {
-                new ArtSwap
-                {
-                    prefabPath = "Assets/Prefabs/Ship.prefab",
-                    modelPath = "Assets/Art/Quaternius/PirateKit/FBX/Ship_Large.fbx",
-                    scale = 0.20f, yaw = 270f, offset = new Vector3(0f, -0.25f, 0f),
-                    boxSize = new Vector3(1f, 0.5f, 2f), boxCenter = Vector3.zero,
-                    materialPath = PirateAtlasMaterial,
-                },
                 new ArtSwap
                 {
                     prefabPath = "Assets/Prefabs/Enemy.prefab",
