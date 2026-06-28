@@ -26886,6 +26886,8 @@ MonoBehaviour:
   waterPoolSize: 40
   woodHitPrefab: {fileID: 1979137927179034914, guid: 7ccf6a2433c72b642b6ad05efbfae17f, type: 3}
   woodPoolSize: 24
+  muzzleFlashPrefab: {fileID: 8843154753991416095, guid: d229d63549ae8e249b32d43a1d7a028f, type: 3}
+  muzzlePoolSize: 24
 --- !u!1 &1781671882
 GameObject:
   m_ObjectHideFlags: 0

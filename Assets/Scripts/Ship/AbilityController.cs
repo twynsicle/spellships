@@ -41,9 +41,20 @@ namespace Spellships.Ship
         // Replicated per-slot timer state (server writes, owner reads for the HUD).
         private readonly NetworkList<AbilityTimer> slots = new NetworkList<AbilityTimer>();
 
+        // The horizontal direction of the last artillery cast (server writes, every peer reads), so the
+        // rear gun can swing to face the target while it fires instead of lobbing over its shoulder.
+        private readonly NetworkVariable<Vector3> artilleryAim = new NetworkVariable<Vector3>(Vector3.forward);
+
+        /// <summary>World-space horizontal heading the rear artillery gun should point while firing.</summary>
+        public Vector3 ArtilleryAimDirection => artilleryAim.Value;
+
+        // The artillery flash is the broadside one scaled up — a bigger gun, a bigger plume.
+        private const float ArtilleryMuzzleScale = 3.5f;
+
         private Combatant combatant;
         private WeaponController weapon;
         private Health health;
+        private BobOnWater bob;
         private AbilityConfig[] abilities;
 
         // Slot index (1-4) whose ability is a Speed Boost, or -1 if the loadout has none.
@@ -64,6 +75,7 @@ namespace Spellships.Ship
             combatant = GetComponent<Combatant>();
             weapon = GetComponent<WeaponController>();
             health = GetComponent<Health>();
+            bob = GetComponentInChildren<BobOnWater>();
 
             if (RequireReference.Missing(this, config))
             {
@@ -257,6 +269,14 @@ namespace Spellships.Ship
             switch (cfg.type)
             {
                 case AbilityType.ArcingArtillery:
+                    // Point the rear gun at the target for the duration of the volley.
+                    Vector3 aimDir = aimPoint - transform.position;
+                    aimDir.y = 0f;
+                    if (aimDir.sqrMagnitude > 1e-4f)
+                    {
+                        artilleryAim.Value = aimDir.normalized;
+                    }
+
                     for (int i = 0; i < cfg.shotCount; i++)
                     {
                         pendingShots.Add(new PendingShot
@@ -294,6 +314,15 @@ namespace Spellships.Ship
         private void HandleWeaponFired()
         {
             if (slots.Count != SlotCount || weapon == null)
+            {
+                return;
+            }
+
+            // A broadside fires several guns within one reload window; restamp only when the pip
+            // has recharged, so slot 0 shows one representative gun's cadence instead of snapping
+            // back to full on every shot (and we avoid a NetworkList write per gun). For a
+            // single-muzzle weapon the slot is already Ready when it fires, so this is a no-op.
+            if (slots[0].Phase == AbilityPhase.Cooling)
             {
                 return;
             }
@@ -363,6 +392,27 @@ namespace Spellships.Ship
             shell.GetComponent<NetworkObject>().Spawn(destroyWithScene: true);
             shell.GetComponent<ArtilleryProjectile>().Initialize(
                 velocity, combatant.Team.Value, combatant.CombatantId, cfg.aoeRadius, cfg.aoeDamage, aimPoint.y);
+
+            // A big flash up the barrel, and a stern kick on the owner to sell the recoil.
+            PlayMuzzleFlashRpc(origin, velocity.normalized, ArtilleryMuzzleScale);
+            if (cfg.recoilImpulse > 0f)
+            {
+                ApplyRecoilRpc(cfg.recoilImpulse);
+            }
+        }
+
+        [Rpc(SendTo.Everyone)]
+        private void PlayMuzzleFlashRpc(Vector3 position, Vector3 direction, float scale)
+        {
+            ImpactVfxPool.Instance?.PlayMuzzle(position, direction, scale);
+        }
+
+        // Cosmetic recoil kick on every peer (the offset lives on the un-networked Visual, so a
+        // server-only or owner-only kick wouldn't be seen elsewhere).
+        [Rpc(SendTo.Everyone)]
+        private void ApplyRecoilRpc(float pitchImpulse)
+        {
+            bob?.AddRecoilKick(pitchImpulse);
         }
 
         private void FireRadialBurst(AbilityConfig cfg)

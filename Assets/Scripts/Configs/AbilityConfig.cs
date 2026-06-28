@@ -76,6 +76,10 @@ namespace Spellships.Configs
         [Tooltip("Damage dealt to every opposing combatant in the blast radius.")]
         public float aoeDamage = 40f;
 
+        [Tooltip("Recoil per artillery shot: degrees of cosmetic stern-dip pitch added each shot " +
+            "(accumulates over a volley, eases back slowly). 0 = no kick. Shown on every peer.")]
+        public float recoilImpulse = 0f;
+
         [Header("Radial burst")]
         [Tooltip("How many projectiles fan out around the ship.")]
         public int projectileCount = 30;

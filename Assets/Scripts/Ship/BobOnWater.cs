@@ -22,10 +22,23 @@ namespace Spellships.Ship
         [Tooltip("Fraction of the wave-normal tilt applied as pitch/roll.")]
         [SerializeField] private float tiltScale = 0.5f;
 
+        [Header("Recoil")]
+        [Tooltip("How fast a recoil dip recovers (1/s, exponential). Lower = the stern stays down " +
+            "longer, so a volley's dips ride on top of each other instead of springing back.")]
+        [SerializeField] private float recoilRecovery = 0.7f;
+
+        [Tooltip("Cap on accumulated recoil dip (degrees), so a long volley can't bury the deck.")]
+        [SerializeField] private float maxRecoilPitch = 14f;
+
         private Transform art;
         private Transform shipRoot;
         private Vector3 restPosition;
         private Quaternion restRotation;
+
+        // Recoil is an accumulating stern-down pitch on top of the wave bob: each shot adds a step
+        // and it decays slowly (no spring, no bounce), so a 4-shot volley sinks the stern further
+        // each shot then eases back. Cosmetic and identical on every peer.
+        private float recoilPitch;
 
         private void Awake()
         {
@@ -54,9 +67,22 @@ namespace Spellships.Ship
             float pitch = Mathf.Atan2(nLocal.z, nLocal.y) * Mathf.Rad2Deg * tiltScale;
             float roll = -Mathf.Atan2(nLocal.x, nLocal.y) * Mathf.Rad2Deg * tiltScale;
 
+            // Decay the accumulated recoil dip exponentially (slow, no overshoot), then add it.
+            recoilPitch *= Mathf.Exp(-recoilRecovery * Time.deltaTime);
+
             // Ships only yaw, so local up == world up — heave straight up in local space.
             art.localPosition = restPosition + new Vector3(0f, heave, 0f);
-            art.localRotation = restRotation * Quaternion.Euler(pitch, 0f, roll);
+            art.localRotation = restRotation * Quaternion.Euler(pitch + recoilPitch, 0f, roll);
+        }
+
+        /// <summary>
+        /// Add a step of stern-down recoil pitch that eases back over time. Each artillery shot calls
+        /// this, so a volley's dips accumulate. Cosmetic — driven on every peer from the firing event,
+        /// never through physics, since the ship's Rigidbody is locked to the water plane.
+        /// </summary>
+        public void AddRecoilKick(float pitchStep)
+        {
+            recoilPitch = Mathf.Clamp(recoilPitch + pitchStep, -maxRecoilPitch, maxRecoilPitch);
         }
     }
 }
