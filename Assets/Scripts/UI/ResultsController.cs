@@ -200,7 +200,7 @@ namespace Spellships.UI
             {
                 row.AddToClassList("score-row--ai");
                 colorIndex = score.ColorIndex;
-                name = "[AI] " + TeamColors.NameFor(score.Team, score.ColorIndex);
+                name = TeamColors.AiName(score.Team, score.ColorIndex);
             }
             else if (TryFindSlot(score.ClientId, out PlayerSlot slot))
             {

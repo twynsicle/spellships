@@ -2,6 +2,10 @@
     <ui:VisualElement name="hud" class="hud" picking-mode="Ignore">
         <Style src="Hud.uss" />
 
+        <!-- World-anchored layer for floating health bars + nameplates (built in
+             WorldHealthBarsController). First child so it sits behind the HUD chrome. -->
+        <ui:VisualElement name="world-overlay" class="world-overlay" picking-mode="Ignore" />
+
         <!-- Center targeting crosshair for aiming abilities 1-4 -->
         <ui:VisualElement name="crosshair" class="crosshair" picking-mode="Ignore">
             <ui:VisualElement class="crosshair__line crosshair__line--horizontal" picking-mode="Ignore" />
@@ -27,14 +31,17 @@
              carry the skeuomorphic plaque art and the inner elements keep their names for queries.
              The XP bar is presentation-only for now (not wired to any progression system). -->
         <ui:VisualElement name="bottom-center" class="bottom-center" picking-mode="Ignore">
+            <ui:VisualElement name="self-health-frame" class="bar-frame self-health-bar-frame" picking-mode="Ignore">
+                <ui:VisualElement name="self-health-track" class="bar-track self-health-track" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement name="ability-bar-frame" class="ability-bar-frame" picking-mode="Ignore">
+                <ui:VisualElement name="ability-bar" class="ability-bar" picking-mode="Ignore" />
+            </ui:VisualElement>
             <ui:VisualElement name="xp-bar-frame" class="bar-frame xp-bar-frame" picking-mode="Ignore">
                 <ui:VisualElement name="xp-track" class="bar-track xp-track" picking-mode="Ignore">
                     <ui:VisualElement name="xp-fill" class="xp-fill" picking-mode="Ignore" />
                     <ui:Label name="xp-label" class="xp-label" text="LV 1   ·   620 / 1000 XP" picking-mode="Ignore" />
                 </ui:VisualElement>
-            </ui:VisualElement>
-            <ui:VisualElement name="ability-bar-frame" class="ability-bar-frame" picking-mode="Ignore">
-                <ui:VisualElement name="ability-bar" class="ability-bar" picking-mode="Ignore" />
             </ui:VisualElement>
         </ui:VisualElement>
 

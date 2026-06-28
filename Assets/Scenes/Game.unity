@@ -22360,6 +22360,7 @@ GameObject:
   - component: {fileID: 1388058820}
   - component: {fileID: 1388058819}
   - component: {fileID: 1388058818}
+  - component: {fileID: 1388058821}
   m_Layer: 0
   m_Name: HUD
   m_TagString: Untagged
@@ -22383,6 +22384,7 @@ MonoBehaviour:
   mapCenter: {x: 0, y: 0}
   minimapTerrain: {fileID: 2800000, guid: 6bb82c86281917d4d9fa4c969a303fed, type: 3}
   autoAttackIcon: {fileID: 2800000, guid: f8737de7c83af5b4ab381254ad90fef2, type: 3}
+  healthBarConfig: {fileID: 11400000, guid: 4c86a3f4a13e40c4d907e25938466903, type: 2}
 --- !u!114 &1388058819
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -22421,6 +22423,19 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1388058821
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1388058817}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 46f10e1236f82ad4baa71e09e91382a7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spellships::Spellships.UI.WorldHealthBarsController
+  config: {fileID: 11400000, guid: 4c86a3f4a13e40c4d907e25938466903, type: 2}
 --- !u!1001 &1396562205
 PrefabInstance:
   m_ObjectHideFlags: 0

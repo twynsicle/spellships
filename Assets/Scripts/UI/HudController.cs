@@ -38,6 +38,11 @@ namespace Spellships.UI
             "take their icon from the ship's ability loadout.")]
         [SerializeField] private Texture2D autoAttackIcon;
 
+        [Header("Self health")]
+        [Tooltip("Shared health-bar config (the same asset assigned to WorldHealthBarsController) — " +
+            "colours, tick density, and ghost timing for the local player's HUD health bar.")]
+        [SerializeField] private OverheadWidgetConfig healthBarConfig;
+
         // Player ships are boat markers; creeps/structures are dots sized by kind. The local
         // ship's element is large to give its (faint) camera cone room; the boat itself is
         // size-capped in MinimapShipMarker so it stays small inside it.
@@ -57,6 +62,7 @@ namespace Spellships.UI
         private VisualElement crosshair;
         private Label speedValue;
         private VisualElement speedFill;
+        private HealthBarElement selfHealthBar;
         private Camera mainCamera;
         private bool built;
 
@@ -128,6 +134,7 @@ namespace Spellships.UI
 
             BindAbilityLabels();
             UpdateSpeed();
+            UpdateSelfHealth();
             UpdateAbilities();
             UpdateMinimap();
             UpdateCrosshair();
@@ -180,6 +187,18 @@ namespace Spellships.UI
             if (abilityBar != null)
             {
                 BuildAbilitySlots(abilityBar);
+            }
+
+            VisualElement selfHealthTrack = root.Q<VisualElement>("self-health-track");
+            if (selfHealthTrack != null && healthBarConfig != null)
+            {
+                // Reuse the world bar's renderer (fill/ghost/ticks/number) stretched to fill the HUD
+                // track, so the self-bar shares the exact look of the overhead bars.
+                selfHealthBar = new HealthBarElement();
+                selfHealthBar.style.width = Length.Percent(100f);
+                selfHealthBar.style.height = Length.Percent(100f);
+                selfHealthBar.Configure(healthBarConfig.numberFontSize);
+                selfHealthTrack.Add(selfHealthBar);
             }
 
             built = true;
@@ -300,6 +319,32 @@ namespace Spellships.UI
                 float percent = max > 0f ? Mathf.Clamp01(current / max) * 100f : 0f;
                 speedFill.style.width = Length.Percent(percent);
             }
+        }
+
+        // The local player's own health, always shown (even at full) with a numeric value, unlike the
+        // overhead bars. Reuses the same renderer + config as the world bars; always ally-tinted.
+        private void UpdateSelfHealth()
+        {
+            if (selfHealthBar == null || healthBarConfig == null || localShipCombatant == null)
+            {
+                return;
+            }
+
+            Health health = localShipCombatant.Health;
+            if (health == null)
+            {
+                return;
+            }
+
+            float current = health.Current.Value;
+            float max = health.Max;
+            selfHealthBar.Configure(healthBarConfig.numberFontSize);
+            selfHealthBar.SetColors(healthBarConfig.allyFill, healthBarConfig.emptyColor,
+                healthBarConfig.ghostColor, healthBarConfig.tickColor, healthBarConfig.borderColor);
+            selfHealthBar.SetSegments(HealthBarMath.SegmentCount(max, healthBarConfig.hpPerSegment, healthBarConfig.maxSegments));
+            selfHealthBar.SetHealth(HealthBarMath.Fraction(current, max), Time.deltaTime,
+                healthBarConfig.ghostHoldSeconds, healthBarConfig.ghostEaseSpeed);
+            selfHealthBar.SetNumberText($"{Mathf.CeilToInt(current)} / {Mathf.CeilToInt(max)}");
         }
 
         private void UpdateAbilities()

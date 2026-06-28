@@ -85,7 +85,9 @@ edit-time and **must be re-run in BOTH `Sandbox` and `Game`** after changing
   creeps/towers/outposts are **paler dots** — five **ability icons** with radial cooldown /
   active-effect sweeps, a static **XP bar** above the ability slots (presentation-only, not yet
   wired), a bottom-left **speed** value + bar, a center **crosshair** for aiming
-  abilities, and a centred **respawn countdown** radial shown while the local ship is dead.
+  abilities, a centred **respawn countdown** radial shown while the local ship is dead, and the local
+  player's own **health bar** (XP-bar styled, always visible with a number, segments + ghost) above the
+  ability plaque.
   The HUD is dressed with **skeuomorphic metal/wood frames** (`Assets/UI/Frames/`, all 9-sliced —
   note `-unity-slice-scale` needs a `px` unit): the ability bar is a wood plaque
   (`AbilityFrame.png`, `.ability-bar-frame`) pulled down to overlap the XP bar so the two read as
@@ -95,6 +97,27 @@ edit-time and **must be re-run in BOTH `Sandbox` and `Game`** after changing
   and must be re-baked after terrain colour changes so it stays in the snow palette. Iterate on the
   HUD in **`HudSandbox.unity`** (a ship + the HUD with dummy data via `HudPreviewPopulator`), not the
   lobby→game flow.
+- **Overhead widgets — health bars + nameplates** (`WorldHealthBarsController`, a second component on
+  the HUD `UIDocument`): a screen-space overlay that projects each live combatant's world point to the
+  screen and pools an `OverheadWidget` (an `OverheadWidget` stacks a nameplate above a
+  `HealthBarElement`, each shown/hidden independently), anchored over each entity's **visual centre**
+  (the transform pivot can sit well off-centre). Every ship except the local player's **always** shows
+  a **nameplate in the player's palette colour** (regardless of health) — real players from the roster,
+  AI fill labelled `[AI] <colour>`; creeps/structures get no name. The **health bar** shows only when
+  damaged for ships/creeps (hidden at full to cut clutter), but **outposts and turrets stay visible
+  even at full** (important, low-clutter — `OverheadWidgetConfig.alwaysShowHealthOn*`); all hide once
+  dead / before a client's health syncs. The bar is **tinted by allegiance** relative to the local
+  player (muted pastel-blue allies / muted rose-purple enemies), with **fixed-HP tick segments** (a
+  tougher entity shows more ticks — the absolute-HP read) and a **lagging "ghost" trail** for recent
+  damage; outposts add a **numeric readout**. The **local player's own health** is *not* shown here — it's a fixed HUD
+  bar (below) so it isn't stuck distractingly in screen-centre. Tuning is data-driven via
+  `OverheadWidgetConfig`; reads the already-replicated `Health.Current`. (UI Toolkit screen-overlay panels
+  can't be captured offscreen under HDRP, so verify with a real GameView shot. World→panel positioning
+  needs a manual Y flip — `Screen.height - y` — since `ScreenToPanel` doesn't flip.)
+- **The local player's own health** is a fixed HUD bar styled like the XP bar (shared `.bar-frame`),
+  built by `HudController` from a `HealthBarElement` and driven each frame from the local ship's
+  `Health`. **Always visible (even at full)** with a **numeric value**, plus the same segments + ghost
+  trail. It sits above the ability plaque; the **XP bar moved to below** the abilities.
 - AD units (**creeps**) spawn in **waves** from a **fixed point on each lane** — a burst of pulses
   (one unit per lane each, ~1s apart) then a pause before the next group — and march down their lane
   toward the enemy base (friendly forward, enemy in reverse) — each holding a **fixed sideways slot** so a
@@ -303,8 +326,13 @@ Built on **Netcode for GameObjects** from day one:
 | `Enemies/RouteFollowMath` | Pure waypoint-advance / lane-direction math (unit tested). |
 | `Enemies/SpawnGroupTimer` | Pure wave-cadence timer: a burst of pulses spaced apart, then a longer gap before the next group (unit tested). |
 | `Enemies/OutpostSpawner` | Server-only wave spawner for its team (`SpawnGroupTimer`): each pulse releases one unit on **every** lane, each given a random lateral slot (used for both its spawn position and its `RouteFollower` offset) so the wave starts already fanned across the lane; capped per team as a safety ceiling. |
-| `UI/HudController` | Drives the UI Toolkit HUD: minimap (terrain backdrop + ship boat-markers in each ship's true colour with a local camera cone + paler unit/structure dots; rotated so the local player's base is at the bottom), ability cooldown sweeps, speed bar, crosshair, and a centred **respawn countdown** radial while the local ship is dead (driven client-side from `MatchController.RespawnDelay`). Banner + minimap orientation key off the local player's team (`SessionManager` roster). |
+| `UI/HudController` | Drives the UI Toolkit HUD: minimap (terrain backdrop + ship boat-markers in each ship's true colour with a local camera cone + paler unit/structure dots; rotated so the local player's base is at the bottom), ability cooldown sweeps, speed bar, crosshair, the local player's own **health bar** (a `HealthBarElement` in the HUD, always visible with a number, driven from the local ship's `Health`; uses `OverheadWidgetConfig`), and a centred **respawn countdown** radial while the local ship is dead (driven client-side from `MatchController.RespawnDelay`). Banner + minimap orientation key off the local player's team (`SessionManager` roster). |
 | `UI/RadialCooldown` | Custom `VisualElement` drawing a radial cooldown/effect sweep via `Painter2D`. |
+| `UI/WorldHealthBarsController` | Second component on the HUD `UIDocument`: pools an `OverheadWidget` per live combatant (except the local player), screen-projected from world points (anchored over each entity's visual centre), mirroring the minimap's pool/prune loop. Every ship except the local player's shows a nameplate (palette colour; AI labelled `[AI] <colour>`); the bar shows only when damaged (allegiance-tinted, tick segments, ghost trail), outposts add a number. Reads replicated `Health.Current`; tuned by `OverheadWidgetConfig`. |
+| `UI/OverheadWidget` | Per-entity container that stacks a nameplate above a `HealthBarElement` at the entity's screen anchor; each child shows/hides independently (a full-health enemy still shows its name) via fixed offsets so toggling one never reflows the other. |
+| `UI/HealthBarElement` | Custom `VisualElement` (`Painter2D`): one bar — empty track, lagging ghost trail, live fill, fixed-HP tick separators, border — plus an optional numeric readout centred over it; owns its ghost easing, repaints only on change. Reused by the overhead widgets and the HUD self-bar. |
+| `Core/UI/HealthBarMath` | Pure health-bar maths: fill fraction, full-health/pre-spawn hide test, tick-segment count, downward-only ghost easing (unit tested, Core). |
+| `Core/UI/WorldOverlayProjection` | Pure world-overlay helpers: behind-camera/off-screen cull and distance alpha/scale falloff over a `WorldToScreenPoint` result (unit tested, Core). |
 | `UI/HudPreviewPopulator` | **Preview-only** (`[ExecuteAlways]`): fills the HUD with dummy ability slots / speed / minimap so the layout can be iterated in the `HudSandbox` scene without the netcode match flow. Not used in a real match (that's `HudController`). |
 | `UI/MinimapProjection` | Pure world-XZ → normalized minimap projection over a per-axis rectangle, so the frame matches the map's shape (unit tested). |
 | `UI/MinimapShipMarker` | `Painter2D` minimap marker: a boat that points the ship's heading, plus a camera-angle cone for the local ship. |
@@ -362,6 +390,11 @@ All tuning lives in ScriptableObjects, editable in the Inspector:
   `snowSlopeMin`/`snowSlopeMax`, `snowShoreHeight`, `snowNoiseFrequency`, `snowPatchiness` —
   the source of truth for the baked terrain albedo), base positions, turret sites, and
   decoration scatter params (spacing, shore margin, clearance, seed).
+- `OverheadWidgetConfig` — the look of everything that floats above an entity (overhead widgets +
+  the reused HUD self-bar): bar size, per-kind height above the entity, the muted allegiance-tinted
+  palette (ally/enemy fill, deep-purple empty, ghost trail, ticks, border), `hpPerSegment`/`maxSegments`
+  tick density, ghost hold/ease timing, nameplate font + gap, number font (and which kinds show a
+  number), and the camera-distance fade/scale range. Size/font/gap edits apply live in play.
 - `AbilityConfig` — one per special ability: type, cooldown, active duration, and the
   per-type tuning (artillery shots/arc/AoE + `recoilImpulse` for the stern-dip kick,
   speed/damage multipliers, pulse count + radial launch pitch, projectile prefab/speed/lifetime).
@@ -386,8 +419,8 @@ and given the `MapLayout` so they spawn onto lanes; a `WorldRoot` object carries
 NetworkObject carries `MatchController` (the match lifecycle + combatant registry). The ship's
 `Visual` child carries `BobOnWater`; the ship root carries `ShipWakeDecal` (an HDRP water-decal
 wake, on both the Ship and Enemy prefabs).
-The HUD lives on a `UIDocument` GameObject (with `HudController` + a `PanelSettings`)
-sourcing `Assets/UI/Hud.uxml`. These gameplay objects live in **`Assets/Scenes/Game.unity`**;
+The HUD lives on a `UIDocument` GameObject (with `HudController` + `WorldHealthBarsController`
++ a `PanelSettings`) sourcing `Assets/UI/Hud.uxml`. These gameplay objects live in **`Assets/Scenes/Game.unity`**;
 the persistent `NetworkManager` + `Session` (`SessionManager`) live in
 **`Assets/Scenes/Bootstrap.unity`**, with the **Lobby** screen (a `UIDocument` + `LobbyController`,
 `Assets/UI/Lobby.uxml`) and a still-placeholder **Results** scene alongside.
@@ -413,7 +446,8 @@ EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
 `ShipInput`, `HealthMath`, `ShieldMath`, `AbilityTimers`, `ArcMath`, `AimResolver`,
 `MinimapProjection`, `ChannelFieldMath`, `RouteFollowMath`, `PushbackMath`, `KeelMath`,
 `WaterProbe` (fallback path), `MatchRules`, `TeamColors`, `ColorAssignment`, `RosterMath`,
-`CombatantId`, `PlayerName`, `ScoreTally`, `SeatPlanner`). Run with
+`CombatantId`, `PlayerName`, `ScoreTally`, `SeatPlanner`, `HealthBarMath`, `WorldOverlayProjection`).
+Run with
 `/unity-test` (Editor closed) or the in-Editor test runner.
 
 ## Not done yet (needs a human / future work)

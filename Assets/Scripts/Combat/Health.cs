@@ -21,6 +21,12 @@ namespace Spellships.Combat
         /// <summary>Current health, written by the server and readable by all.</summary>
         public readonly NetworkVariable<float> Current = new NetworkVariable<float>();
 
+        /// <summary>
+        /// Maximum (and starting) health. A static serialized prefab value, identical on every
+        /// peer, so clients can read it directly (e.g. for a health-bar fill) without replication.
+        /// </summary>
+        public float Max => maxHealth;
+
         /// <summary>Raised on the server when health reaches zero, before despawn; carries who killed it.</summary>
         public event Action<Health, CombatantId> OnDied;
 
