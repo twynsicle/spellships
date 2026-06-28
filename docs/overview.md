@@ -63,11 +63,15 @@ edit-time and **must be re-run in BOTH `Sandbox` and `Game`** after changing
   one ship per seat at that team's `PlayerSpawnPoint` marker, empty seats filled with inert
   AI. A seat's index within its team is its dense spawn slot (never the raw NGO client id).
 - A ship **weapon** that auto-targets the nearest **opposing-team** combatant in
-  range and fires projectiles on a cooldown; projectiles pass through allies.
+  range and fires projectiles on a cooldown; projectiles pass through allies. On the
+  player ship this is a **broadside of four turreted cannons** (`CannonMount`) that
+  each track a target within their 130° beam arc and fire independently — so the ship
+  must turn a flank to bear, and can't shoot dead ahead or astern.
 - **Four special abilities** on keys **1-4** (HUD slots 1-4; slot 0 is the
-  auto-attack): (1) arcing **artillery** — three staggered shells lobbed to the
-  crosshair with AoE on impact (only fires when the crosshair is on the water, and
-  clamps to `AbilityController.maxAimRange`); (2) **speed boost** — double speed for 5s; (3)
+  auto-attack): (1) arcing **artillery** — four staggered shells lobbed to the
+  crosshair with AoE on impact, from the rear double gun (barrel elevates while firing,
+  with a stern-dip recoil kick); only fires when the crosshair is on the water, and
+  clamps to `AbilityController.maxAimRange`; (2) **speed boost** — double speed for 5s; (3)
   **shield** — halve incoming damage for 10s; (4) **pulse** — a ring of short-range
   projectiles. Each is data-driven by an `AbilityConfig`, server-authoritative, and
   damages any opposing-team combatant (ships, units, outposts — PvP-ready).
@@ -265,11 +269,12 @@ Built on **Netcode for GameObjects** from day one:
 | `Ship/ChannelPushback` | Owner-only soft force keeping the ship in the water channels. |
 | `Ship/PushbackMath` | Pure push-back force curve (unit tested). |
 | `Ship/KeelMath` | Pure keel/lateral-grip velocity model — frame-rate-independently bleeds sideways skid so the hull tracks its heading (unit tested). |
-| `Ship/BobOnWater` | Visual-only buoyancy on the ship's `Visual` child (on both the Ship and Enemy prefabs): heave + pitch/roll sampled from the HDRP water surface via `WaterProbe` at the ship's position so the bob rides the swell the player sees; never touches physics or replication. Tuned for heavy hulls on a gentle river (heave 0.5, tilt 0.3). |
+| `Ship/BobOnWater` | Visual-only buoyancy on the ship's `Visual` child (on both the Ship and Enemy prefabs): heave + pitch/roll sampled from the HDRP water surface via `WaterProbe` at the ship's position so the bob rides the swell the player sees; never touches physics or replication. Tuned for heavy hulls on a gentle river (heave 0.5, tilt 0.3). Also owns the cosmetic artillery **recoil kick** (`AddRecoilKick`): a damped-spring stern-dip pitch overlaid on the bob, since the ship's Rigidbody is locked to the water plane and can't recoil through physics. |
 | `Ship/ShipWakeDecal` | Ship wake as an HDRP **Water Decal** (foam-only) projected onto the surface, centred near the hull and trailing, strength scaled by speed; reads its own transform delta so it works on owner and remote peers; no networking. On **both** the Ship and Enemy prefabs (the old particle `ShipWake` is retired). Footprint 7×16; `maxFoam` 10 (over-drives the foam dimmers) and `speedForMax` 20 (foam ramps with speed, countering the dwell-thinning). `maxAmplitude` defaults 0 — deformation carving is wired but off because it flickered at every amplitude. |
 | `World/WaterProbe` | Single access point for water height/normal: wraps HDRP's synchronous CPU query `WaterSurface.ProjectPointOnWaterSurface` (`SampleHeight`/`SampleDisplacement`/finite-difference `SampleNormal`) with a flat fallback; domain-reload-safe statics. Read by `BobOnWater`, `ShipWake`, and `ImpactVfxPool` (fallback path unit tested). |
 | `World/SandboxMover` | Look-dev only: drives a transform around a flat circular loop at constant speed so wake/bob/water feel can be evaluated in the `Sandbox` scene without the netcode match flow. Never spawned in the shipping game. |
-| `Ship/AbilityController` | Server-auth special abilities (keys 1-4) + slot-0 mirror; replicated per-slot timers; data-driven executors. |
+| `Ship/AbilityController` | Server-auth special abilities (keys 1-4) + slot-0 mirror; replicated per-slot timers; data-driven executors. Artillery (slot 1) fires from the rear double gun: a big muzzle plume per shot and a per-shot recoil kick (`BobOnWater.AddRecoilKick`, `AbilityConfig.recoilImpulse`), both shown on every peer. |
+| `Ship/ArtilleryGunElevation` | Cosmetically pitches the rear artillery barrel up while its ability slot is in the Active phase (read from the replicated slot timer, so every peer sees it), to read as a long lobbed arc and explain the shot delay. |
 | `Ship/PlayerSpawnPoint` | Per-team scene marker for where a team's ships start; looked up by team (`ForTeam`), fans ships out by spawn slot. |
 | `Ship/ShipAgent` | Per-ship identity (replicated colour index + AI flag, staged before spawn); makes an AI ship inert (weapon / abilities / pushback off). |
 | `Ship/ShipSpawnService` | Server-only: turns a `SeatPlanner` plan into spawned ships, placed server-side and owned by the seat's player (or server-owned for AI). |
@@ -286,10 +291,11 @@ Built on **Netcode for GameObjects** from day one:
 | `Combat/ArcMath` | Pure artillery launch-velocity / arc math (unit tested). |
 | `Combat/AimResolver` | Pure screen-center → ground-plane aim point (unit tested). |
 | `Combat/NearestTargetFinder` | Pure nearest-in-range search with optional filter (unit tested). |
-| `Combat/WeaponController` | Server-only auto-target (opposing team) + fire on cooldown; team from `Combatant`. `WeaponConfig.targetTurrets=false` makes a creep skip towers; exposes `HasTargetInRange` for the route-follower's halt test. |
+| `Combat/WeaponController` | Auto-target (opposing team) + fire on cooldown; team from `Combatant`. `WeaponConfig.targetTurrets=false` makes a creep skip towers; exposes `HasTargetInRange` for the route-follower's halt test. Two modes: **single-muzzle** (creeps/turrets, the legacy path) and **broadside** when `mounts` is populated — each `CannonMount` is driven independently on its own cooldown, fired server-side once aimed (or after a ≤0.5s tracking cap), for ~2–4× the fire rate when a flank bears. |
+| `Combat/CannonMount` | One broadside gun on the player ship: a visual actuator (no networking) that yaws its turret to track the nearest enemy inside a 130° beam arc — so a gun bears only on its flank, never over bow or stern — and exposes the barrel muzzle. Runs on every peer so remote turrets traverse; the server alone fires (via `WeaponController`). Port/starboard is inferred from the gun's position on the hull. |
 | `Combat/Projectile` | Server-spawned straight projectile (small black cannonball); damages the first opposing combatant hit, but passes through turrets when fired by a creep. Optional per-instance bullet-drop (gravity + despawn at the water plane) lets the radial burst's pellets arc into the sea; the server tags what it hit (`ImpactKind`) so a water spurt plays on a sea landing and wood splinters on a hull hit. |
 | `Combat/ArtilleryProjectile` | Server-spawned arcing shell; AoE blast on impact. Sails through scenery (incl. the seabed collider) and detonates on the water plane (a plume) or an enemy hull (splinters), tagged via `ImpactKind`. |
-| `Combat/ImpactVfxPool` | Client-local pools of cosmetic impact effects keyed by `ImpactKind` — an upward water spurt where a shell lands in the sea, brown wood splinters fired along the shot's direction where it hits a hull. Played off the replicated despawn (no NetworkObject or RPC); a domain-reload-safe singleton on `WorldRoot`, pools sized past a full radial burst. |
+| `Combat/ImpactVfxPool` | Client-local pools of cosmetic effects: impact spurt/splinters keyed by `ImpactKind` (played off the replicated despawn, no RPC), plus a **muzzle flash** (`PlayMuzzle`: flash + smoke + sparks, scaled up for the artillery piece) played from each shot via a cheap per-shot RPC. A domain-reload-safe singleton on `WorldRoot`, pools sized past a full radial burst. Fed the `WaterSplash`, `WoodHit`, and `MuzzleFlash` ParticleSystem prefabs. |
 | `Combat/TeamColorAccent` | Tints a combatant's team-accent material slots via a per-slot `MaterialPropertyBlock`; accent slots matched by material name (empty list = whole model). Ships wear their per-player palette colour (`ShipAgent.ColorIndex` → `TeamColors`); creeps/buildings wear the flat team tint (`TeamPalette`). On Ship/Enemy/Outpost/Turret. |
 | `Combat/TeamPalette` | Canonical team-identity colours (blue / red), sourced from `TeamColors` and shared by the non-ship accents and the minimap blips. Absolute colours; the HUD decides which team is "us" per the local player. |
 | `Enemies/RouteFollower` | Server-only: marches a creep along its assigned lane, turning to face its travel direction (so enemy units, who walk it in reverse, lead with the bow); halts while its `WeaponController` has a target in range (stops for creeps/ships/outposts, never towers) and resumes when clear. Each unit tracks a **fixed lateral slot** off the centerline (assigned at spawn), travelling its own parallel sub-lane, so a wave fans into a band across the lane instead of funnelling single-file onto the centerline — seeking the bare waypoint would snap every unit onto the centre and collapse the spread. The slot's sign is the travel-perpendicular, so the two teams ride opposite sides and meet down the middle. A light bounded separation keeps units sharing a slot from stacking nose-to-tail; facing comes from the stable lane-segment direction (no weaving or flipping). |
@@ -356,9 +362,10 @@ All tuning lives in ScriptableObjects, editable in the Inspector:
   the source of truth for the baked terrain albedo), base positions, turret sites, and
   decoration scatter params (spacing, shore margin, clearance, seed).
 - `AbilityConfig` — one per special ability: type, cooldown, active duration, and the
-  per-type tuning (artillery shots/arc/AoE, speed/damage multipliers, pulse count + radial
-  launch pitch, projectile prefab/speed/lifetime). Four assets: `Ability_Artillery`,
-  `Ability_SpeedBoost`, `Ability_Shield`, `Ability_Pulse`.
+  per-type tuning (artillery shots/arc/AoE + `recoilImpulse` for the stern-dip kick,
+  speed/damage multipliers, pulse count + radial launch pitch, projectile prefab/speed/lifetime).
+  Four assets: `Ability_Artillery` (now 4 shots, with an Active window so the barrel elevates
+  while firing), `Ability_SpeedBoost`, `Ability_Shield`, `Ability_Pulse`.
 
 ## Prefabs (`Assets/Prefabs/`)
 
@@ -368,26 +375,34 @@ prefabs. **Every combatant carries a `Combatant` + `Health`**: the Ship (kind `S
 + `AbilityController` + `ChannelPushback`), the Enemy (kind `Unit`, + `WeaponController`
 + `RouteFollower`), the Turret (kind `Turret`, + `WeaponController`), and the Outpost
 (kind `Structure`, with `Health.despawnOnDeath` off so a destroyed base lingers as a husk
-through the end banner). The two outposts are placed in the scene (`Outpost_Friendly` bottom,
-`Outpost_Enemy` top), repositioned to the lane mouths and given the `MapLayout` so they
-spawn onto lanes; a `WorldRoot` object carries `ChannelFieldAuthority` + `TurretPlacer` +
-`ImpactVfxPool` (the local impact-VFX pools, fed the `WaterSplash` and `WoodHit` ParticleSystem
-prefabs), and a scene `Match` NetworkObject carries `MatchController` (the match lifecycle +
-combatant registry). The ship's `Visual` child carries `BobOnWater`; the ship root carries
-`ShipWakeDecal` (an HDRP water-decal wake, on both the Ship and Enemy prefabs).
+through the end banner). The Ship's `WeaponController` runs in **broadside mode**: its four
+deck cannons each carry a `CannonMount` (turret + barrel muzzle), and the rear double gun
+carries `ArtilleryGunElevation` and hosts the artillery muzzle. The two outposts are placed
+in the scene (`Outpost_Friendly` bottom, `Outpost_Enemy` top), repositioned to the lane mouths
+and given the `MapLayout` so they spawn onto lanes; a `WorldRoot` object carries
+`ChannelFieldAuthority` + `TurretPlacer` + `ImpactVfxPool` (the local cosmetic-VFX pools, fed the
+`WaterSplash`, `WoodHit`, and `MuzzleFlash` ParticleSystem prefabs), and a scene `Match`
+NetworkObject carries `MatchController` (the match lifecycle + combatant registry). The ship's
+`Visual` child carries `BobOnWater`; the ship root carries `ShipWakeDecal` (an HDRP water-decal
+wake, on both the Ship and Enemy prefabs).
 The HUD lives on a `UIDocument` GameObject (with `HudController` + a `PanelSettings`)
 sourcing `Assets/UI/Hud.uxml`. These gameplay objects live in **`Assets/Scenes/Game.unity`**;
 the persistent `NetworkManager` + `Session` (`SessionManager`) live in
 **`Assets/Scenes/Bootstrap.unity`**, with the **Lobby** screen (a `UIDocument` + `LobbyController`,
 `Assets/UI/Lobby.uxml`) and a still-placeholder **Results** scene alongside.
 
-Each combatant's **visible mesh is a Quaternius low-poly model** (CC0, under
-`Assets/Art/Quaternius/`) parented as a `Visual` child — the Ship a pirate galleon
-(`Ship_Large`), the Enemy a small sailboat (`BoatWSail`), the Turret a watchtower, the Outpost a
-harbour port. The gameplay collider / Rigidbody / network components stay on the root, so art
-can be rescaled/reoriented without touching physics. `Spellships/Setup/Apply Quaternius Art`
-(`ArtSetup`) is the re-runnable swap; it also makes the **sails double-sided** (the shared pirate
-atlas + a generated boat-sail material) so they aren't see-through from behind. Projectiles stay
+Most combatants' **visible mesh is a Quaternius low-poly model** (CC0, under
+`Assets/Art/Quaternius/`) parented as a `Visual` child — the Enemy a small sailboat
+(`BoatWSail`), the Turret a watchtower, the Outpost a harbour port. The **player Ship** instead
+uses the **AncientWaves** 3-masted warship (`Assets/Art/AncientWaves/PlayerShip.fbx`), whose
+hull, masts, sails, and five guns are separate sub-meshes — driving the broadside turrets, the
+elevating artillery gun, and per-barrel muzzle anchors. Its art is split across per-part
+materials (`Ship_Wood` / `Ship_Metal` / `Sail`), and `TeamColorAccent` tints the **`Sail`**
+material so each player's colour rides the sails, not the whole hull. The gameplay collider /
+Rigidbody / network components stay on the root, so art can be rescaled/reoriented without
+touching physics. `Spellships/Setup/Apply Quaternius Art` (`ArtSetup`) is the re-runnable swap
+for the Quaternius combatants; it also makes those **sails double-sided** so they aren't
+see-through from behind. Projectiles stay
 primitive spheres — small and **black**, like cannonballs (the visual shrinks while the collider
 keeps its gameplay size).
 
