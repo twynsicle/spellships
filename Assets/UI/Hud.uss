@@ -166,18 +166,18 @@
     align-items: center;
 }
 
-/* Slim XP bar (border/track come from the shared .bar-frame/.bar-track). Stretches to just inside the
-   ability plaque's width and sits directly beneath it — the plaque is pulled down to overlap its top,
-   so the two read as a single piece of furniture. Presentation-only for now. */
+/* Slim XP bar (border/track come from the shared .bar-frame/.bar-track). Absolutely positioned in the
+   bottom strip the ability plaque reserves below itself (its margin-bottom), so it sits behind the
+   plaque while staying in flow visually — earlier in the document than the plaque, so the plaque's
+   bottom trim draws over the bar's top edge (the same way the self-health bar tucks under the plaque's
+   top). Wider than the plaque (≈1.5×, via the negative side offsets that extend past it). The 6px
+   bottom and 12px of overlap are to-taste — tune to the art. Presentation-only for now. */
 .xp-bar-frame {
-    align-self: stretch;
+    position: absolute;
+    left: -30px;
+    right: -30px;
+    bottom: 6px;
     height: 26px;
-    /* Wider than the health bar (≈1.5×, via negative side margins that extend past the plaque) and
-       pulled up to abut the ability plaque so the two read as one piece. To-taste — tune to the art. */
-    margin-left: -30px;
-    margin-right: -30px;
-    margin-top: -12px;
-    margin-bottom: 6px;
 }
 
 .xp-fill {
@@ -220,10 +220,13 @@
 
 /* The ability frame carries the skeuomorphic wood/pewter plaque (9-sliced so the riveted
    anchor/serpent corners stay crisp while the wood stretches under however many slots
-   HudController builds). It sits in-flow inside .bottom-center, under the XP bar. */
+   HudController builds). It sits in-flow inside .bottom-center between the self-health bar (above)
+   and the XP bar (below); it's the last sibling, so it paints over both and its trim overlaps their
+   edges. margin-bottom reserves the bottom strip the absolutely-positioned XP bar occupies. */
 .ability-bar-frame {
     flex-direction: row;
     margin-top: -9px;
+    margin-bottom: 20px;
     background-image: url("Frames/AbilityFrame.png");
     -unity-slice-left: 150;
     -unity-slice-right: 150;
