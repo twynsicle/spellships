@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Spellships::Spellships.Configs.AbilityConfig
   type: 3
   keyLabel: 4
+  icon: {fileID: 2800000, guid: 01e739d93e194cf4b87cbc907ea58efa, type: 3}
   cooldown: 5
   activeDuration: 0
   projectilePrefab: {fileID: 5599624188522313546, guid: 04560679f3557f54e9c4968ebbac5396, type: 3}

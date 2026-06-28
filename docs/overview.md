@@ -7,6 +7,42 @@ manages **positioning** and (later) upgrades.
 This doc is the entry point for the gameplay foundation. Keep it terse and in
 sync with the code (see the sync rule in `CLAUDE.md`).
 
+## Aesthetic (snowy winter)
+
+The look is a **snowy winter fantasy** — cold, pale, desaturated, with a faint
+purple lift in the shadows (it replaced the earlier tropical/pirate look). It's
+assembled from four edit-time, data-driven systems on top of the baked world:
+
+- **Mood / sky / post** live in **`Assets/Settings/SnowMood.asset`**, a HDRP
+  `VolumeProfile` applied through a **`Sky and Fog Volume`** (a global `Volume`,
+  priority 10) instantiated from **`Assets/Prefabs/SkyAndFogVolume.prefab`**. The
+  volume prefab is present in **both** the **Game** scene and the **Sandbox**
+  look-dev scene, so the same atmosphere is iterated in Sandbox. The profile holds:
+  an **HDRI sky** (`HDRISky`, cubemap `Assets/Art/Sky/SnowOvercastSky.png` — a
+  TextureCube; intensity mode Exposure, exposure ~13), **`Exposure` Fixed ~12**,
+  volumetric **`Fog`** (meanFreePath ~900, cool albedo), and a cold colour grade —
+  `ColorAdjustments` saturation ≈ −24, `WhiteBalance` temperature ≈ −20,
+  `ShadowsMidtonesHighlights` with purple-lifted shadows, and Neutral `Tonemapping`.
+  **Note:** the HDRP **Default Settings Volume Profile is *not* the mood source** and
+  must not be relied on for the sky — it was corrupted by fragile sub-asset
+  serialization (its override list silently emptied on a reimport), so the mood is
+  intentionally carried on the scene `Volume` / `SnowMood.asset` instead. When
+  authoring `SnowMood`'s components in script, each must be attached with
+  `AssetDatabase.AddObjectToAsset(component, profile)` or `SaveAssets` writes
+  `components: []` to disk and the profile loses everything on the next restart.
+- **Terrain albedo** is data-driven from `MapLayout`'s **Winter ground** fields and
+  baked by `TerrainBaker` (see World & terrain): snow on the flats, earth on the
+  banks, dark rock on steep faces and the waterline, broken up by noise.
+- **Water** is the HDRP Water System surface, retuned **cold steel-blue** for a
+  calm-but-not-glassy channel (`BuildWater` in `TerrainBaker`).
+- **Decoration** is snow pines + snow-capped rocks (`DecorationScatter`), and
+  **shore mist** is a band of low fog banks (`MistScatter`) — both below.
+
+These three bakes (`Bake Terrain`, `Scatter Decoration`, `Scatter Shore Mist`) are
+edit-time and **must be re-run in BOTH `Sandbox` and `Game`** after changing
+`MapLayout`, or the scenes diverge. Look-and-feel iteration happens in the
+**`Sandbox`** scene (see CLAUDE.md).
+
 ## Current foundation (vertical slice)
 
 - A player **ship** with **tank/boat steering** (WASD: **hold** W/S to
@@ -16,8 +52,8 @@ sync with the code (see the sync rule in `CLAUDE.md`).
   so you point with the mouse and drive with the keyboard, like operating a turret.
   (The old Cinemachine chase cam is disabled; `CinemachineBrain` is off and the
   `FollowCamera` vcam deactivated.)
-- A large **water-and-land map** oriented bottom-to-top: grass land cut by **water
-  channels** (the "lane graph") with **sandy shores** on the banks. The **friendly
+- A large **water-and-land map** oriented bottom-to-top: snowy land cut by **water
+  channels** (the "lane graph") with **rocky/earthy shores** on the banks. The **friendly
   outpost** floats at the bottom lane mouth (-Z, ~−150), the **enemy outpost** at the
   top (+Z, ~150). Both spawn AD units on a timer — friendly ADs are **green**, enemy
   ADs **red** (`Team` enum, replicated per unit). **One outpost per team** is an
@@ -43,8 +79,18 @@ sync with the code (see the sync rule in `CLAUDE.md`).
   are little boats in their own colour that face their heading** (the local ship adds a
   **camera-angle cone**), rotated so the local player's base is always at the bottom; and
   creeps/towers/outposts are **paler dots** — five **ability icons** with radial cooldown /
-  active-effect sweeps, a bottom-left **speed** value + bar, a center **crosshair** for aiming
+  active-effect sweeps, a static **XP bar** above the ability slots (presentation-only, not yet
+  wired), a bottom-left **speed** value + bar, a center **crosshair** for aiming
   abilities, and a centred **respawn countdown** radial shown while the local ship is dead.
+  The HUD is dressed with **skeuomorphic metal/wood frames** (`Assets/UI/Frames/`, all 9-sliced —
+  note `-unity-slice-scale` needs a `px` unit): the ability bar is a wood plaque
+  (`AbilityFrame.png`, `.ability-bar-frame`) pulled down to overlap the XP bar so the two read as
+  one piece; the minimap is an ornate frame (`MinimapFrame.png`, `.minimap-frame`); each ability
+  slot, the XP bar, and the speed bar share a thin pewter border (`SlotFrame.png`, the `.bar-frame`
+  / `.ability-slot` classes). The minimap backdrop is baked by `MinimapBaker` (`Spellships/Bake Minimap`)
+  and must be re-baked after terrain colour changes so it stays in the snow palette. Iterate on the
+  HUD in **`HudSandbox.unity`** (a ship + the HUD with dummy data via `HudPreviewPopulator`), not the
+  lobby→game flow.
 - AD units (**creeps**) spawn in **waves** from a **fixed point on each lane** — a burst of pulses
   (one unit per lane each, ~1s apart) then a pause before the next group — and march down their lane
   toward the enemy base (friendly forward, enemy in reverse) — each holding a **fixed sideways slot** so a
@@ -58,33 +104,55 @@ sync with the code (see the sync rule in `CLAUDE.md`).
 
 - The world is **derived from one authored asset**, `MapLayout`
   (`Assets/Configs/MapLayout.asset`): lanes (channel centerlines + width), relief
-  params (water level, channel depth, land height, bank width), shore colours, base
-  positions, and turret sites. One source drives the terrain, shores, ship push-back,
-  creep routes, and turret spawns — so reshaping the map (e.g. widening a channel) is
-  a data edit, not geometry work.
+  params (water level, channel depth, land height, bank width), the **Winter ground**
+  fields (`snowColor`, `rockColor`, `dirtColor`, `snowSlopeMin`/`snowSlopeMax`,
+  `snowShoreHeight`, `snowNoiseFrequency`, `snowPatchiness`), base positions, and turret
+  sites. One source drives the terrain, shores, ship push-back, creep routes, and turret
+  spawns — so reshaping the map (e.g. widening a channel) is a data edit, not geometry work.
 - The **terrain is baked edit-time** from `MapLayout` via
   `Spellships/Bake Terrain From MapLayout` (`TerrainBaker`): a relief mesh
   (`Assets/Generated/WorldTerrain.mesh`) of grass plateaus, sloped sandy banks, and
   sunken channels. Banks are **wide and gentle** (so beaches stay low and read naturally,
   not as walls), and the plateau carries **low rolling hills** — an additive,
   deterministic Perlin term (`ChannelFieldMath.HillElevation`) that fades in *inland* via
-  an envelope, so the shore stays flat and only the interior undulates. The shore is a
-  sand→grass gradient baked into a top-down **albedo texture**
-  (`Assets/Generated/TerrainShoreAlbedo.png`, `MapLayout.shoreBlend` tunes the band width)
-  sampled by the mesh's planar world-XZ UVs on a stock **HDRP/Lit** material — HDRP/Lit can't
-  read vertex colour, so the blend is baked to a texture instead. `WorldWater` is no longer a
-  mesh plane but an **HDRP Water System** `WaterSurface` (see below). It's plain static scene
+  an envelope, so the shore stays flat and only the interior undulates. An **enclosing
+  snowy mountain ring** (`ChannelFieldMath.RimElevation`, `MapLayout` "Enclosing mountains"
+  fields) rises in a baked `bakeMargin` *outside* the playable rectangle, hiding HDRP's
+  infinite ocean so the map reads as a closed fjord/valley rather than an island in open
+  water; it's 0 inside the play area, so gameplay relief is untouched. The **snowy ground
+  albedo** is baked top-down into **`Assets/Generated/TerrainShoreAlbedo.png`** from the
+  `MapLayout` Winter ground fields: **snow** (`snowColor`) blankets the flats, **earth**
+  (a `dirtColor`↔mossy-green mix) shows on the banks, and **dark rock** (`rockColor`) on the
+  steepest faces and along the waterline, with a soft baked **foam line** at the waterline —
+  the snow/earth/rock split is driven by slope (`snowSlopeMin`/`snowSlopeMax`) + height above
+  water (`snowShoreHeight`) and broken up by **two-octave noise** (`snowNoiseFrequency`,
+  `snowPatchiness`) so earth peeks through in irregular patches rather than along a clean
+  contour. It's sampled by the mesh's planar world-XZ UVs on a stock **HDRP/Lit** material
+  (HDRP/Lit can't read vertex colour, so the blend is baked to a texture). The **authored
+  winter values live in `Assets/Configs/MapLayout.asset` and are the source of truth** (current
+  first-pass values are roughly `snowColor` ≈ (0.84,0.86,0.90), `snowPatchiness` ≈ 0.45,
+  `snowSlopeMin` ≈ 18, `snowShoreHeight` ≈ 0.8 — read the asset, don't treat these as canonical).
+  `WorldWater` is an **HDRP Water System** `WaterSurface` (see below). It's plain static scene
   geometry (no NetworkObject), and the bake saves the scene; re-bake after editing the map.
   (`Spellships/Setup/Build World` re-creates the data + wiring.)
 - **Land decoration is scattered edit-time** by `Spellships/Scatter Decoration`
-  (`DecorationScatter`): a deterministic, seeded jittered-grid scatter of Quaternius props
-  under a `WorldDecor` parent — tropical/pirate props (palms, rocks, barrels, bones, bound
-  to the pirate atlas) hug the shores, leafy/pine trees + rocks fill the deep inland, chosen
-  by signed distance from the water. Props are seated on the current relief surface and kept
-  clear of water, bases, turrets, and the spawn. Static, collider-less, non-networked (like
-  the terrain). **Run order: Build World → Bake Terrain → Scatter Decoration**, and
-  re-scatter after any terrain re-bake (props bake their Y at scatter time; the fixed seed
-  reproduces the layout on the new surface).
+  (`DecorationScatter`): a deterministic, seeded jittered-grid scatter under a `WorldDecor`
+  parent — **snow-laden pines** (`PineSnowA`/`PineSnowB`) are the dominant cover from the
+  channel banks to the deep inland, with **snow-capped rocks** (`RockSnowA`) and a few bare
+  grey-rock and frontier-camp accents, weighted by signed distance from the water. The snow
+  props are **AI-generated GLB meshes under `Assets/Art/Snow/`** (each at
+  `…/<name>_Assets/selected.glb`), so importing them needs the **`com.unity.cloud.gltfast`**
+  package. Props are seated on the current relief surface and kept clear of water, bases,
+  turrets, and the spawn. Static, collider-less, non-networked (like the terrain).
+  **Run order: Build World → Bake Terrain → Scatter Decoration**, and re-scatter after any
+  terrain re-bake (props bake their Y at scatter time; the fixed seed reproduces the layout
+  on the new surface).
+- **Shore mist is scattered edit-time** by `Spellships/Scatter Shore Mist` (`MistScatter`):
+  **18 broad, low, land-centred `LocalVolumetricFog` banks** under a `ShoreMist` root, each
+  seated near the waterline so its wide soft edges spill out over the banks and water while the
+  plateau interiors stay clear. Cold pale fog; it only renders while volumetric `Fog` is enabled
+  on the scene's Sky and Fog volume (`SnowMood`). A few large banks read better than many small
+  puffs and stay under HDRP's 64-volume cap.
 - **Land is impassible via soft push-back, not walls**: `ChannelField` is an
   allocation-free signed-distance field over the lane segments; `ChannelPushback` on
   the ship (owner-only, `FixedUpdate`) reads it and nudges a beached ship back toward
@@ -94,14 +162,17 @@ sync with the code (see the sync rule in `CLAUDE.md`).
   (friendly guard the south half, enemy the north), destructible like any combatant.
 - **Rendering is HDRP** (High Definition RP); the project moved off URP for the water.
   `WorldWater` is an **HDRP Water System** `WaterSurface` (an infinite ocean at
-  `MapLayout.waterY`, so it fills every channel; banks rise above the waterline). Its swell is
-  slowed (`timeMultiplier`) and dialed down to a gentle wide-river amplitude (`largeWindSpeed` 16,
-  `largeChaos` 0.5, `largeBand0Multiplier` 0.7 → ~±0.25 m, set in `TerrainBaker`) so heavy hulls
-  ride it rather than getting tossed; **Script Interactions** are on so gameplay can read wave
-  height, and **foam + deformation** are on so ship-wake decals show. Tuned for a denser, deeper
-  read — short `absorptionDistance` (1.0) and **caustics off** — so the sea floor (and its shadows)
-  don't show through and make the channel look shallow. A `Sky and Fog Volume` (physically based
-  sky + fixed exposure) and a directional **sun** light the scene.
+  `MapLayout.waterY`, so it fills every channel; banks rise above the waterline). It's tuned
+  **cold steel-blue** (`scatteringColor` ≈ (0.24,0.42,0.50)) for a calm-but-not-glassy channel:
+  the swell is slowed (`timeMultiplier` 0.6) and dialed down to a gentle wide-river amplitude
+  (`largeWindSpeed` 16, `largeChaos` 0.6, `largeBand0Multiplier` 0.85, set in `TerrainBaker`)
+  so heavy hulls ride it rather than getting tossed, while the fine ripples are carried far out
+  and the surface roughened a touch so the calm channel isn't a glassy mirror of the overcast
+  sky; **Script Interactions** are on so gameplay can read wave height, and **foam + deformation**
+  are on so ship-wake decals show. Tuned for a denser, icy read — short `absorptionDistance`
+  (2.5) and **caustics off** — so the sea floor doesn't show through and make the channel look
+  shallow. The **sky / fog / exposure / colour grade** come from the scene's `Sky and Fog Volume`
+  (`SnowMood.asset`, see [Aesthetic](#aesthetic-snowy-winter)), with a directional **sun**.
 - **Water height for gameplay goes through `WaterProbe`** (`World/WaterProbe`), a thin wrapper
   over HDRP's synchronous CPU query (`WaterSurface.ProjectPointOnWaterSurface`) with a flat
   fallback. Ship bob, wake foam, and water-splash VFX all sample it — there's no separate
@@ -227,14 +298,15 @@ Built on **Netcode for GameObjects** from day one:
 | `Enemies/OutpostSpawner` | Server-only wave spawner for its team (`SpawnGroupTimer`): each pulse releases one unit on **every** lane, each given a random lateral slot (used for both its spawn position and its `RouteFollower` offset) so the wave starts already fanned across the lane; capped per team as a safety ceiling. |
 | `UI/HudController` | Drives the UI Toolkit HUD: minimap (terrain backdrop + ship boat-markers in each ship's true colour with a local camera cone + paler unit/structure dots; rotated so the local player's base is at the bottom), ability cooldown sweeps, speed bar, crosshair, and a centred **respawn countdown** radial while the local ship is dead (driven client-side from `MatchController.RespawnDelay`). Banner + minimap orientation key off the local player's team (`SessionManager` roster). |
 | `UI/RadialCooldown` | Custom `VisualElement` drawing a radial cooldown/effect sweep via `Painter2D`. |
+| `UI/HudPreviewPopulator` | **Preview-only** (`[ExecuteAlways]`): fills the HUD with dummy ability slots / speed / minimap so the layout can be iterated in the `HudSandbox` scene without the netcode match flow. Not used in a real match (that's `HudController`). |
 | `UI/MinimapProjection` | Pure world-XZ → normalized minimap projection over a per-axis rectangle, so the frame matches the map's shape (unit tested). |
 | `UI/MinimapShipMarker` | `Painter2D` minimap marker: a boat that points the ship's heading, plus a camera-angle cone for the local ship. |
 | `UI/LobbyController` | Drives the lobby screen: two team columns from the roster, name/team/colour pickers (taken colours and full teams grey out), host-only Start; all changes go through `SessionManager` RPCs. |
 | `UI/LocalPlayerPrefs` | Persists the local player's name/team/colour across app restarts (PlayerPrefs); sent to the server on lobby entry. |
 | `UI/ResultsController` | Drives the Results screen: a full-screen scoreboard with the two teams stacked as tables — ship rows (real players joined to the roster, AI fill named `[AI] {colour}`) ranked by enemy ships killed (ties: towers then creeps), then per-team creeps/towers and a totals row, with a Deaths column and the local player's row highlighted — from the replicated `Scores`/`Roster`, a winner title, and a host-only Replay → lobby (bottom-right). |
 | `Input/InputSystem_Actions` | Generated input wrapper (lives here so it shares the `Spellships` assembly). |
-| `World/MapLayout` | Authored source of truth: lanes, relief params, bases, turret sites. |
-| `World/ChannelField` / `ChannelFieldMath` | Channel signed-distance field + pure relief/geometry math, incl. `HillElevation` (additive inland Perlin hills) (unit tested). |
+| `World/MapLayout` | Authored source of truth: lanes, relief params, **Winter ground** colours/thresholds (snow/rock/earth), bases, turret sites, decoration params. |
+| `World/ChannelField` / `ChannelFieldMath` | Channel signed-distance field + pure relief/geometry math, incl. `HillElevation` (additive inland Perlin hills) and `RimElevation` (the enclosing mountain ring baked outside the play area) (unit tested). |
 | `World/ChannelFieldAuthority` | Scene holder that builds the `ChannelField` and exposes it to ships. |
 | `World/TurretPlacer` | Server-spawns turrets from `MapLayout` on server start, into the Game scene (`destroyWithScene`) so they clear on the Results transition. |
 | `Match/MatchController` | Server-authoritative match lifecycle and the session-scoped owner of `CombatantRegistry`. Scene NetworkObject with a static `Instance` (like `ChannelFieldAuthority`); replicates `MatchPhase` + the winning `Team`. Reports every combatant death to `SessionManager.CreditKill` (attributed via `CombatantId`); a dead ship's death is tallied (`CreditShipDeath`) and its seat respawned after `MatchConfig.respawnDelay`. When a base (outpost) falls the other team wins and, after `MatchConfig.restartDelay` (the end-banner duration), hands off to `SessionManager` to load Results — no in-place restart. Gates `OutpostSpawner` and respawns to `InProgress`. |
@@ -249,8 +321,9 @@ Built on **Netcode for GameObjects** from day one:
 | `Core/Session/ScoreTally` | Pure scoring rules: which column a kill counts toward, the scoreboard-row actor (player / AI ship / creeps / towers), a per-row tally, and the results ranking (`CompareShipRank`: ships, then towers, then creeps) (unit tested, Core). |
 | `Core/Combat/CombatantKind` | Ship/Unit/Structure/Turret enum (drives targeting, the unit cap, minimap, scoring) (Core). |
 | `Core/Combat/CombatantId` | Blittable kill-attribution id — a real player (by client id), a team's creeps or towers (by team), or None; threaded through the damage chain (Core). |
-| `Editor/World/TerrainBaker` | Edit-time bake: relief mesh (gentle banks + rolling hills) with planar UVs, a baked sand→grass **shore-albedo texture** with a **foam line** at the waterline on HDRP/Lit, and the `WorldWater` **HDRP `WaterSurface`** (gentle swell, dense/deep look via short absorption + caustics off, foam/deformation/script-interactions on); saves the scene (menu item). |
-| `Editor/World/DecorationScatter` | Edit-time, seeded scatter of Quaternius decoration props (shore palms/clutter + inland trees/rocks) under `WorldDecor`; seated on the relief, clear of water/bases/turrets (menu item). |
+| `Editor/World/TerrainBaker` | Edit-time bake (`Spellships/Bake Terrain From MapLayout`): relief mesh (gentle banks + rolling hills) with planar UVs, the **snow/earth/rock shore-albedo texture** baked by slope + height + two-octave noise from `MapLayout`'s Winter ground fields (with a soft foam line at the waterline) on HDRP/Lit, and the `WorldWater` **HDRP `WaterSurface`** (cold steel-blue, gentle wide-river swell, icy/deep look via short absorption + caustics off, foam/deformation/script-interactions on); saves the scene. |
+| `Editor/World/DecorationScatter` | Edit-time, seeded scatter (`Spellships/Scatter Decoration`) of snow props under `WorldDecor` — snow pines (`PineSnowA`/`PineSnowB`) + snow-capped rocks (`RockSnowA`) as GLBs under `Assets/Art/Snow/` (needs `com.unity.cloud.gltfast`), plus bare-rock/camp accents; seated on the relief, clear of water/bases/turrets. |
+| `Editor/World/MistScatter` | Edit-time scatter (`Spellships/Scatter Shore Mist`) of 18 broad, low, land-centred `LocalVolumetricFog` banks under a `ShoreMist` root, seated near the waterline so cold pale mist hugs the shores; renders only while the scene's Sky and Fog volume (`SnowMood`) has volumetric fog on. |
 | `Editor/World/MinimapBaker` | Edit-time bake of the top-down **terrain image** for the minimap backdrop (`Spellships/Bake Minimap`): frames to the HUD's map extent and auto-assigns the PNG to `HudController`. Re-run after re-baking terrain. |
 | `Editor/World/WorldSetup` | One-shot menu setup of the world's configs/prefabs/scene wiring. |
 | `Editor/World/MatchSetup` | Menu `Spellships/Setup/Build Match`: creates the `MatchConfig`, the scene `Match` NetworkObject (`MatchController`), and clears the Outpost prefab's `despawnOnDeath`. Run after Build World. |
@@ -278,8 +351,10 @@ All tuning lives in ScriptableObjects, editable in the Inspector:
   players-per-team (3; empty seats fill with AI).
 - `MapLayout` — the world's lanes (centerlines + width), relief params (water level,
   channel depth, land height, bank width, rolling-hill height/frequency/inland ramp/offset),
-  shore colours, base positions, turret sites, and decoration scatter params (spacing, shore
-  margin, clearance, seed).
+  the **Winter ground** colours/thresholds (`snowColor`, `rockColor`, `dirtColor`,
+  `snowSlopeMin`/`snowSlopeMax`, `snowShoreHeight`, `snowNoiseFrequency`, `snowPatchiness` —
+  the source of truth for the baked terrain albedo), base positions, turret sites, and
+  decoration scatter params (spacing, shore margin, clearance, seed).
 - `AbilityConfig` — one per special ability: type, cooldown, active duration, and the
   per-type tuning (artillery shots/arc/AoE, speed/damage multipliers, pulse count + radial
   launch pitch, projectile prefab/speed/lifetime). Four assets: `Ability_Artillery`,
@@ -331,7 +406,10 @@ EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
   primitives but aren't final. FantasyRTS buildings use a flat-colour palette (clean, but their
   detailed per-building PNGs are a glTF-pipeline texture that does **not** map onto the FBX UVs —
   baked detail would need a glTF re-import via glTFast; the `FantasyRTS/PNG/` folder is otherwise
-  unused). Per-model seating offsets and scale in the `ArtSetup` table are first-pass to-taste values.
+  unused). Per-model seating offsets and scale in the `ArtSetup`/`DecorationScatter` tables are
+  first-pass to-taste values. The **snowy-winter aesthetic** (mood/sky/post via `SnowMood.asset`,
+  the snow-terrain albedo, snow pines/rocks, shore mist) is itself first-pass and wants an artist
+  pass — colour grade, fog density, and the winter ground thresholds are all tuned-to-taste.
 - Game-feel tuning of movement and the turret camera — `ShipAimCamera` (on the Main
   Camera) exposes `distance`, `pivotHeight`, the pitch range, mouse `sensitivity`,
   and `invertVertical`; the defaults are a first pass and will want tuning to taste.
@@ -341,7 +419,7 @@ EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
 - **Water** is now HDRP's built-in **Water System** (`WorldWater` `WaterSurface`), not a custom
   shader. Appearance (colour/scattering/foam), the gentle-river swell/bob, and the foam-only wake
   are tuned-to-taste first-pass values — iterate in the `Sandbox` scene. **Shoreline foam** is a
-  static white band baked into the shore albedo at the waterline (`TerrainBaker`, `Foam*` consts):
+  soft static surf band baked into the shore albedo at the waterline (`TerrainBaker`, `Foam*` consts):
   HDRP's *simulation* foam is wave-driven, so a calm river produces none and `simulationFoamMask`
   can only restrict it, not create it — a baked line is the reliable stylized fix (a dynamic on-water
   version would need a custom water-decal shader graph + depth mask). Outstanding water work: the
@@ -350,8 +428,9 @@ EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
   atlas budget with many creeps; and the channels render as a **flat ocean** rather than **flowing
   rivers** (a current/flow map from the lane polylines is a later upgrade).
 - **URP→HDRP migration is complete**: the URP package is removed and post-processing
-  (tonemapping/bloom/vignette) runs as HDRP volume overrides. Remaining HDRP polish: Lobby/Results
-  scene lighting (their placeholder suns are intensity-1 and no longer cast shadows).
+  (exposure/colour grade/tonemapping) runs as HDRP volume overrides on the scene's Sky and Fog
+  volume (`SnowMood.asset`). Remaining HDRP polish: Lobby/Results scene lighting (their placeholder
+  suns are intensity-1 and no longer cast shadows) and folding the snowy mood into them too.
 - Promote ability hotkeys from raw `Keyboard` reads to dedicated input actions.
 - **Lobby → Game → Results loop is functional end-to-end** (lobby pick + host Start →
   roster-driven spawn with inert AI fill → kills attributed to the player, creep, or tower that

@@ -8,22 +8,40 @@
             <ui:VisualElement class="crosshair__line crosshair__line--vertical" picking-mode="Ignore" />
         </ui:VisualElement>
 
-        <!-- Bottom-left speed indicator: numeric value + fill bar -->
-        <ui:VisualElement name="speed" class="speed" picking-mode="Ignore">
+        <!-- Bottom-left speed indicator: a floating numeric value above a thin metal-bordered bar
+             (the shared .bar-frame, same as the XP bar). speed-value/speed-fill keep their names for queries. -->
+        <ui:VisualElement name="speed-frame" class="speed-frame" picking-mode="Ignore">
             <ui:VisualElement class="speed__row" picking-mode="Ignore">
                 <ui:Label name="speed-value" class="speed__value" text="0" picking-mode="Ignore" />
                 <ui:Label class="speed__units" text="kn" picking-mode="Ignore" />
             </ui:VisualElement>
-            <ui:VisualElement name="speed-bar" class="speed__bar" picking-mode="Ignore">
-                <ui:VisualElement name="speed-fill" class="speed__fill" picking-mode="Ignore" />
+            <ui:VisualElement name="speed-bar-frame" class="bar-frame speed-bar-frame" picking-mode="Ignore">
+                <ui:VisualElement name="speed-bar" class="bar-track speed__bar" picking-mode="Ignore">
+                    <ui:VisualElement name="speed-fill" class="speed__fill" picking-mode="Ignore" />
+                </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
 
-        <!-- Bottom-center ability bar; slots are built in HudController -->
-        <ui:VisualElement name="ability-bar" class="ability-bar" picking-mode="Ignore" />
+        <!-- Bottom-center cluster: a static XP bar stacked above the ability bar, pinned together to the
+             bottom edge so they move as one. Ability slots are built in HudController; the frame wrappers
+             carry the skeuomorphic plaque art and the inner elements keep their names for queries.
+             The XP bar is presentation-only for now (not wired to any progression system). -->
+        <ui:VisualElement name="bottom-center" class="bottom-center" picking-mode="Ignore">
+            <ui:VisualElement name="xp-bar-frame" class="bar-frame xp-bar-frame" picking-mode="Ignore">
+                <ui:VisualElement name="xp-track" class="bar-track xp-track" picking-mode="Ignore">
+                    <ui:VisualElement name="xp-fill" class="xp-fill" picking-mode="Ignore" />
+                    <ui:Label name="xp-label" class="xp-label" text="LV 1   ·   620 / 1000 XP" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:VisualElement name="ability-bar-frame" class="ability-bar-frame" picking-mode="Ignore">
+                <ui:VisualElement name="ability-bar" class="ability-bar" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
 
-        <!-- Bottom-right blip minimap; blips are built in HudController -->
-        <ui:VisualElement name="minimap" class="minimap" picking-mode="Ignore" />
+        <!-- Bottom-right blip minimap; blips are built in HudController. Frame wrapper holds the art. -->
+        <ui:VisualElement name="minimap-frame" class="minimap-frame" picking-mode="Ignore">
+            <ui:VisualElement name="minimap" class="minimap" picking-mode="Ignore" />
+        </ui:VisualElement>
 
         <!-- Center match outcome banner (Victory/Defeat); shown by HudController on match end -->
         <ui:VisualElement name="match-banner" class="match-banner" picking-mode="Ignore">

@@ -68,10 +68,16 @@ namespace Spellships.World
         {
             float signed = ChannelFieldMath.SignedDistance(xz, segments, out _);
             float baseHeight = ChannelFieldMath.Height(signed, map.waterY, map.waterChannelDepth, map.landHeight, map.bankWidth);
-            return baseHeight + ChannelFieldMath.HillElevation(
+            float hills = ChannelFieldMath.HillElevation(
                 xz.x, xz.y, signed,
                 map.hillHeight, map.hillFrequency, map.hillRampStart, map.hillRampWidth,
                 map.hillOffset.x, map.hillOffset.y);
+            float rim = ChannelFieldMath.RimElevation(
+                xz.x, xz.y, map.worldCenter.x, map.worldCenter.y,
+                map.worldSize.x * 0.5f, map.worldSize.y * 0.5f,
+                map.rimStart, map.rimRamp, map.rimHeight, map.rimFrequency, map.rimJitter,
+                map.hillOffset.x, map.hillOffset.y);
+            return baseHeight + hills + rim;
         }
     }
 }

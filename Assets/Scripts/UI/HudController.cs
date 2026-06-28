@@ -33,6 +33,11 @@ namespace Spellships.UI
         [Tooltip("Baked top-down terrain image drawn behind the blips (run Spellships/Bake Minimap).")]
         [SerializeField] private Texture2D minimapTerrain;
 
+        [Header("Abilities")]
+        [Tooltip("Icon for slot 0 (the auto-attack), which has no AbilityConfig of its own. Slots 1-4 " +
+            "take their icon from the ship's ability loadout.")]
+        [SerializeField] private Texture2D autoAttackIcon;
+
         // Player ships are boat markers; creeps/structures are dots sized by kind. The local
         // ship's element is large to give its (faint) camera cone room; the boat itself is
         // size-capped in MinimapShipMarker so it stays small inside it.
@@ -44,8 +49,8 @@ namespace Spellships.UI
         // Creeps/towers/outposts recede behind the bright ships: same hue, lightened toward white.
         private static readonly Color FriendlyPale = Pale(TeamPalette.Friendly);
         private static readonly Color EnemyPale = Pale(TeamPalette.Enemy);
-        private static readonly Color ActiveOverlay = new Color(0.25f, 0.55f, 1f, 0.55f);
-        private static readonly Color CoolingOverlay = new Color(0f, 0f, 0f, 0.62f);
+        private static readonly Color ActiveOverlay = new Color(0.35f, 0.68f, 1f, 0.72f);
+        private static readonly Color CoolingOverlay = new Color(0.02f, 0.04f, 0.07f, 0.8f);
 
         private UIDocument document;
         private VisualElement minimap;
@@ -89,6 +94,11 @@ namespace Spellships.UI
             public Label Key;
             public Label Timer;
             public RadialCooldown Cooldown;
+            public VisualElement Icon;
+
+            // True once an ability icon is shown, so the key glyph stays hidden (the icon, not the key,
+            // sits under the cooldown sweep).
+            public bool HasIcon;
 
             // Last whole-second value written to Timer (-1 = blank), so the text is
             // only reassigned on a change rather than ToString()'d every frame.
@@ -184,6 +194,10 @@ namespace Spellships.UI
                 var slotElement = new VisualElement { pickingMode = PickingMode.Ignore };
                 slotElement.AddToClassList("ability-slot");
 
+                // Icon sits at the back; the cooldown sweep darkens it and the timer draws on top.
+                var icon = new VisualElement { pickingMode = PickingMode.Ignore };
+                icon.AddToClassList("ability-slot__icon");
+
                 var key = new Label(i == 0 ? "•" : i.ToString()) { pickingMode = PickingMode.Ignore };
                 key.AddToClassList("ability-slot__key");
 
@@ -193,12 +207,13 @@ namespace Spellships.UI
                 var timer = new Label(string.Empty) { pickingMode = PickingMode.Ignore };
                 timer.AddToClassList("ability-slot__timer");
 
+                slotElement.Add(icon);
                 slotElement.Add(key);
                 slotElement.Add(cooldown);
                 slotElement.Add(timer);
                 abilityBar.Add(slotElement);
 
-                abilitySlots[i] = new AbilitySlot { Key = key, Timer = timer, Cooldown = cooldown };
+                abilitySlots[i] = new AbilitySlot { Key = key, Timer = timer, Cooldown = cooldown, Icon = icon };
             }
         }
 
@@ -228,6 +243,9 @@ namespace Spellships.UI
                 return;
             }
 
+            // Slot 0 is the auto-attack (no AbilityConfig); the rest take their icon from the loadout.
+            ApplySlotIcon(abilitySlots[0], autoAttackIcon);
+
             for (int slot = 1; slot < abilitySlots.Length; slot++)
             {
                 AbilityConfig config = localAbilities.GetConfig(slot);
@@ -235,9 +253,29 @@ namespace Spellships.UI
                 {
                     abilitySlots[slot].Key.text = config.keyLabel;
                 }
+
+                ApplySlotIcon(abilitySlots[slot], config != null ? config.icon : null);
             }
 
             labelsBound = true;
+        }
+
+        // Show the ability's icon in the slot (hiding the key glyph) when one is configured; otherwise
+        // clear any prior icon and fall back to the key label. Order-independent, so re-binding a slot to
+        // a different (or icon-less) loadout doesn't leave a stale icon or a wrongly-hidden key behind.
+        private static void ApplySlotIcon(AbilitySlot slot, Texture2D icon)
+        {
+            slot.HasIcon = icon != null;
+            if (slot.HasIcon)
+            {
+                slot.Icon.style.backgroundImage = new StyleBackground(icon);
+                slot.Key.style.display = DisplayStyle.None;
+            }
+            else
+            {
+                slot.Icon.style.backgroundImage = StyleKeyword.None;
+                slot.Key.style.display = DisplayStyle.Flex;
+            }
         }
 
         private void UpdateSpeed()
@@ -286,6 +324,13 @@ namespace Spellships.UI
                 if (seconds != ui.LastTimerSeconds)
                 {
                     ui.Timer.text = seconds > 0 ? seconds.ToString() : string.Empty;
+                    // With an icon the icon stays put under the sweep; without one, the key glyph yields
+                    // to the countdown so the two numbers never stack.
+                    if (!ui.HasIcon)
+                    {
+                        ui.Key.style.display = seconds > 0 ? DisplayStyle.None : DisplayStyle.Flex;
+                    }
+
                     ui.LastTimerSeconds = seconds;
                 }
             }

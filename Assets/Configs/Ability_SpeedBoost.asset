@@ -13,9 +13,8 @@ MonoBehaviour:
   m_Name: Ability_SpeedBoost
   m_EditorClassIdentifier: Spellships::Spellships.Configs.AbilityConfig
   type: 1
-  displayName: Speed Boost
   keyLabel: 2
-  icon: {fileID: 0}
+  icon: {fileID: 2800000, guid: 43318409cf35a5f4e90b5f55ce587482, type: 3}
   cooldown: 10
   activeDuration: 5
   projectilePrefab: {fileID: 0}
@@ -28,5 +27,6 @@ MonoBehaviour:
   aoeRadius: 5
   aoeDamage: 40
   projectileCount: 30
+  radialLaunchPitch: 18
   speedMultiplier: 2
   damageMultiplier: 0.5

@@ -30,8 +30,12 @@ namespace Spellships.Configs
         [Header("Identity")]
         public AbilityType type;
 
-        [Tooltip("Short label shown on the HUD icon, e.g. \"1\".")]
+        [Tooltip("Short label shown on the HUD slot when no icon is set, e.g. \"1\".")]
         public string keyLabel;
+
+        [Tooltip("HUD slot icon. When set, the HUD shows this instead of the key label; the cooldown " +
+            "sweep darkens it and the countdown draws over it.")]
+        public Texture2D icon;
 
         [Header("Timing")]
         [Tooltip("Seconds before the ability can be used again, measured from when its " +

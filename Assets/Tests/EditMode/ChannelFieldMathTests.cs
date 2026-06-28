@@ -108,5 +108,72 @@ namespace Spellships.Tests.EditMode
         {
             Assert.AreEqual(0f, ChannelFieldMath.HillElevation(42f, -73f, 50f, 0f, 0.03f, 14f, 25f, 1000.37f, 1000.37f), 0f);
         }
+
+        // --- Enclosing mountain ring (RimElevation) --- play half-extents 150 x 180, like the real map.
+        private const float RimHalfX = 150f;
+        private const float RimHalfZ = 180f;
+
+        private static float Rim(float x, float z, float rimHeight = 58f, float jitter = 0.5f)
+        {
+            return ChannelFieldMath.RimElevation(x, z, 0f, 0f, RimHalfX, RimHalfZ,
+                8f, 150f, rimHeight, 0.011f, jitter, 1000.37f, 1000.37f);
+        }
+
+        [Test]
+        public void RimElevation_ZeroInsidePlayArea()
+        {
+            Assert.AreEqual(0f, Rim(0f, 0f), 0f);          // centre
+            Assert.AreEqual(0f, Rim(140f, 170f), 0f);      // inside, near a corner
+            Assert.AreEqual(0f, Rim(RimHalfX + 5f, 0f), 0f); // still within rimStart of the edge
+        }
+
+        [Test]
+        public void RimElevation_RisesOutsideAndStaysWithinZeroToRimHeight()
+        {
+            const float rimHeight = 58f;
+            bool sawPositive = false;
+            for (float x = -480f; x <= 480f; x += 23f)
+            {
+                for (float z = -520f; z <= 520f; z += 29f)
+                {
+                    float h = Rim(x, z, rimHeight);
+                    Assert.GreaterOrEqual(h, 0f);
+                    Assert.LessOrEqual(h, rimHeight + 1e-3f);
+                    if (h > 0f)
+                    {
+                        sawPositive = true;
+                    }
+                }
+            }
+
+            Assert.IsTrue(sawPositive, "Expected the rim to rise somewhere outside the play area.");
+        }
+
+        [Test]
+        public void RimElevation_FarOutside_StaysAboveTheOcclusionFloor()
+        {
+            // Past rimStart + rimRamp the envelope saturates, so even the ridge noise's troughs must keep
+            // a floor of rimHeight * (1 - jitter) so the ring always occludes the horizon.
+            const float rimHeight = 58f;
+            const float jitter = 0.5f;
+            for (float z = -400f; z <= 400f; z += 17f)
+            {
+                float h = Rim(500f, z, rimHeight, jitter);
+                Assert.GreaterOrEqual(h, rimHeight * (1f - jitter) - 1e-3f);
+                Assert.LessOrEqual(h, rimHeight + 1e-3f);
+            }
+        }
+
+        [Test]
+        public void RimElevation_IsDeterministic()
+        {
+            Assert.AreEqual(Rim(300f, -220f), Rim(300f, -220f), 0f);
+        }
+
+        [Test]
+        public void RimElevation_ZeroHeightIsFlat()
+        {
+            Assert.AreEqual(0f, Rim(500f, 500f, 0f), 0f);
+        }
     }
 }

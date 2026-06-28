@@ -95,6 +95,62 @@ namespace Spellships.World
                  "0 = a hard line; larger = a softer, wider beach. Re-bake to apply.")]
         public float shoreBlend = 1.2f;
 
+        [Header("Winter ground")]
+        [Tooltip("Off-white snow that blankets flat ground. Kept slightly blue so it reads cold; " +
+                 "the volume grade tints its shadows toward purple.")]
+        public Color snowColor = new Color(0.84f, 0.86f, 0.90f);
+
+        [Tooltip("Dark grey rock that shows on steep faces and along the waterline.")]
+        public Color rockColor = new Color(0.30f, 0.31f, 0.345f);
+
+        [Tooltip("Desaturated earth (muted green-brown) that peeks through the snow on the banks.")]
+        public Color dirtColor = new Color(0.32f, 0.31f, 0.24f);
+
+        [Tooltip("Slope in degrees below which flat ground reads as full snow.")]
+        public float snowSlopeMin = 18f;
+
+        [Tooltip("Slope in degrees above which snow gives way entirely to rock/earth.")]
+        public float snowSlopeMax = 34f;
+
+        [Tooltip("Height above the water (m) below which banks read as bare rocky/earthy shore with little snow.")]
+        public float snowShoreHeight = 0.8f;
+
+        [Tooltip("World frequency (1/m) of the snow-patch break-up noise. Higher = smaller, busier patches.")]
+        public float snowNoiseFrequency = 0.12f;
+
+        [Range(0f, 1f)]
+        [Tooltip("How strongly the noise lets earth/rock peek through the snow. 0 = even blanket, 1 = very patchy.")]
+        public float snowPatchiness = 0.45f;
+
+        [Header("Enclosing mountains (perimeter)")]
+        [Tooltip("Metres of extra terrain baked beyond World Size on every side. The playable area is " +
+                 "unchanged; this margin is where the enclosing mountains rise to hide the open-water horizon. " +
+                 "Larger = a wider, deeper mountain backdrop (and a heavier baked mesh). 0 = no margin/ring.")]
+        public float bakeMargin = 200f;
+
+        [Tooltip("Metres between terrain vertices in the mountain margin (outside the play area). Coarser than " +
+                 "Grid Resolution to keep the enclosing ring cheap — the distant mountains don't need fine detail.")]
+        public float marginGridResolution = 8f;
+
+        [Tooltip("Metres outside the playable rectangle before the mountains begin rising, so the flat shelf " +
+                 "between the play area and the slopes stays thin.")]
+        public float rimStart = 8f;
+
+        [Tooltip("Metres over which the mountains ramp from the shelf up to full height.")]
+        public float rimRamp = 150f;
+
+        [Tooltip("Peak height (m) of the enclosing mountains above the water — tall enough to occlude the " +
+                 "horizon ocean from the play camera. 0 disables the ring (back to open water to the skybox).")]
+        public float rimHeight = 58f;
+
+        [Tooltip("World frequency (1/m) of the mountain ridge noise. Lower = broad massifs; higher = busier peaks.")]
+        public float rimFrequency = 0.011f;
+
+        [Range(0f, 1f)]
+        [Tooltip("How deeply the ridge noise cuts the mountains' height (0 = a smooth even wall, 1 = deep " +
+                 "valleys between peaks). A floor is kept so the ring always occludes the horizon.")]
+        public float rimJitter = 0.5f;
+
         [Header("Lanes")]
         public Lane[] lanes;
 
