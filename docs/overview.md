@@ -454,7 +454,8 @@ EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
 `ShipInput`, `HealthMath`, `ShieldMath`, `AbilityTimers`, `ArcMath`, `AimResolver`,
 `MinimapProjection`, `ChannelFieldMath`, `RouteFollowMath`, `PushbackMath`, `KeelMath`,
 `WaterProbe` (fallback path), `MatchRules`, `TeamColors`, `ColorAssignment`, `RosterMath`,
-`CombatantId`, `PlayerName`, `ScoreTally`, `SeatPlanner`, `HealthBarMath`, `WorldOverlayProjection`).
+`CombatantId`, `PlayerName`, `ScoreTally`, `SeatPlanner`, `HealthBarMath`, `WorldOverlayProjection`,
+`SinkMath`).
 Run with
 `/unity-test` (Editor closed) or the in-Editor test runner.
 

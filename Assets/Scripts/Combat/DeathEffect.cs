@@ -89,7 +89,13 @@ namespace Spellships.Combat
 
         private void HandleDied(Health victim, CombatantId killer)
         {
-            dying.Value = true;
+            // Only flag when the death itself despawns the object: SpawnWreck runs from OnNetworkDespawn,
+            // so for a non-despawning death the first despawn is teardown — flagging would spawn a wreck
+            // into a tearing-down scene.
+            if (health.DespawnOnDeath)
+            {
+                dying.Value = true;
+            }
         }
 
         private void SpawnWreck()
@@ -100,20 +106,18 @@ namespace Spellships.Combat
             }
 
             Vector3 deathPosition = visual.position;
-            if (surfaceFxPrefab != null)
-            {
-                Instantiate(surfaceFxPrefab, new Vector3(deathPosition.x, waterY, deathPosition.z), Quaternion.identity);
-            }
 
-            // Past the cap, skip the wreck: leave the visual attached so it is destroyed with the root.
+            // Past the cap, skip the wreck but still mark the waterline: leave the visual attached so it
+            // is destroyed with the root.
             if (SinkingHusk.ActiveCount >= maxActiveWrecks)
             {
+                SinkLauncher.SpawnSurfaceFx(surfaceFxPrefab, deathPosition, waterY);
                 return;
             }
 
             visual.SetParent(null, worldPositionStays: true);
-            SinkingHusk husk = visual.gameObject.AddComponent<SinkingHusk>();
-            husk.Begin(sinkDuration, sinkDepth, listRoll, bowPitch);
+            SinkLauncher.Launch(visual.gameObject, deathPosition, waterY, surfaceFxPrefab,
+                sinkDuration, sinkDepth, listRoll, bowPitch);
         }
     }
 }

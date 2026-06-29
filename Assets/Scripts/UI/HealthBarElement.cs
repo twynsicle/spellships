@@ -15,9 +15,7 @@ namespace Spellships.UI
     {
         private readonly Label numberLabel;
 
-        private float fraction;
-        private float ghost;
-        private float holdTimer;
+        private GhostTrailState trail;
         private int segments = 1;
 
         private Color fillColor = Color.white;
@@ -90,34 +88,14 @@ namespace Spellships.UI
         /// </summary>
         public void SetHealth(float targetFraction, float dt, float holdSeconds, float easeSpeed)
         {
-            targetFraction = Mathf.Clamp01(targetFraction);
+            GhostTrailState next = GhostTrail.Step(trail, targetFraction, dt, holdSeconds, easeSpeed);
 
-            if (targetFraction < fraction)
-            {
-                // Took damage: leave the ghost at the (higher) pre-hit fill and start the hold.
-                ghost = Mathf.Max(ghost, fraction);
-                holdTimer = holdSeconds;
-            }
+            bool changed = !Mathf.Approximately(trail.Fraction, next.Fraction)
+                || !Mathf.Approximately(trail.Ghost, next.Ghost);
 
-            float previousFraction = fraction;
-            float previousGhost = ghost;
+            trail = next;
 
-            fraction = targetFraction;
-            if (ghost < fraction)
-            {
-                // First show, or a value that rose (no healing today): keep the ghost pinned to the fill.
-                ghost = fraction;
-            }
-            else if (holdTimer > 0f)
-            {
-                holdTimer -= dt;
-            }
-            else
-            {
-                ghost = HealthBarMath.EaseGhost(ghost, fraction, dt, easeSpeed);
-            }
-
-            if (!Mathf.Approximately(previousFraction, fraction) || !Mathf.Approximately(previousGhost, ghost))
+            if (changed)
             {
                 MarkDirtyRepaint();
             }
@@ -161,14 +139,14 @@ namespace Spellships.UI
             Painter2D painter = context.painter2D;
 
             FillRect(painter, emptyColor, 0f, 0f, w, h);
-            if (ghost > 0f)
+            if (trail.Ghost > 0f)
             {
-                FillRect(painter, ghostColor, 0f, 0f, w * ghost, h);
+                FillRect(painter, ghostColor, 0f, 0f, w * trail.Ghost, h);
             }
 
-            if (fraction > 0f)
+            if (trail.Fraction > 0f)
             {
-                FillRect(painter, fillColor, 0f, 0f, w * fraction, h);
+                FillRect(painter, fillColor, 0f, 0f, w * trail.Fraction, h);
             }
 
             // Tick separators between equal segments (one fewer line than segments).

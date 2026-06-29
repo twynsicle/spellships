@@ -1,7 +1,6 @@
-using Spellships.Combat;
 using UnityEngine;
 
-namespace Spellships.Ship
+namespace Spellships.Combat
 {
     /// <summary>
     /// Sandbox-only helper for iterating on the sink feel without the lobby→game netcode. Put it on a
@@ -9,8 +8,8 @@ namespace Spellships.Ship
     /// <c>Play Sink</c> from the component's context menu to launch a wreck — it clones the visual so the
     /// ship stays put and you can fire it again and again while tuning the numbers.
     ///
-    /// This mirrors what <see cref="DeathEffect"/> does on a real death, minus the network despawn, so the
-    /// motion you tune here is the motion you get in the match.
+    /// Shares <see cref="SinkLauncher"/> with the real death path (<see cref="DeathEffect"/>), minus the
+    /// network despawn, so the motion you tune here is the motion you get in the match.
     /// </summary>
     public sealed class SinkPreview : MonoBehaviour
     {
@@ -35,14 +34,9 @@ namespace Spellships.Ship
             }
 
             Vector3 position = visual.position;
-            if (surfaceFxPrefab != null)
-            {
-                Instantiate(surfaceFxPrefab, new Vector3(position.x, waterY, position.z), Quaternion.identity);
-            }
-
             GameObject wreck = Instantiate(visual.gameObject, position, visual.rotation);
-            SinkingHusk husk = wreck.AddComponent<SinkingHusk>();
-            husk.Begin(sinkDuration, sinkDepth, listRoll, bowPitch);
+            SinkLauncher.Launch(wreck, position, waterY, surfaceFxPrefab,
+                sinkDuration, sinkDepth, listRoll, bowPitch);
         }
     }
 }

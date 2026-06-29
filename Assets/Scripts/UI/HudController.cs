@@ -63,6 +63,10 @@ namespace Spellships.UI
         private Label speedValue;
         private VisualElement speedFill;
         private HealthBarElement selfHealthBar;
+        // Last ceil'd HP/max written to the self-bar's number text (int.MinValue = not yet shown), so the
+        // "current / max" string is only formatted on a change rather than rebuilt every frame.
+        private int lastSelfHpText = int.MinValue;
+        private int lastSelfMaxText = int.MinValue;
         private Camera mainCamera;
         private bool built;
 
@@ -114,6 +118,13 @@ namespace Spellships.UI
         private void Awake()
         {
             document = GetComponent<UIDocument>();
+        }
+
+        private void OnEnable()
+        {
+            // Fail loud once if the shared health-bar config is unassigned rather than silently
+            // skipping the self-health bar (build + per-frame paths guard on it) and NRE-ing nowhere.
+            RequireReference.Missing(this, healthBarConfig);
         }
 
         private void Update()
@@ -197,7 +208,11 @@ namespace Spellships.UI
                 selfHealthBar = new HealthBarElement();
                 selfHealthBar.style.width = Length.Percent(100f);
                 selfHealthBar.style.height = Length.Percent(100f);
+                // Colours and font come from the config and never change at runtime, so set them once
+                // here; UpdateSelfHealth only pushes the genuinely per-frame fill/ghost/number.
                 selfHealthBar.Configure(healthBarConfig.numberFontSize);
+                selfHealthBar.SetColors(healthBarConfig.allyFill, healthBarConfig.emptyColor,
+                    healthBarConfig.ghostColor, healthBarConfig.tickColor, healthBarConfig.borderColor);
                 selfHealthTrack.Add(selfHealthBar);
             }
 
@@ -338,13 +353,18 @@ namespace Spellships.UI
 
             float current = health.Current.Value;
             float max = health.Max;
-            selfHealthBar.Configure(healthBarConfig.numberFontSize);
-            selfHealthBar.SetColors(healthBarConfig.allyFill, healthBarConfig.emptyColor,
-                healthBarConfig.ghostColor, healthBarConfig.tickColor, healthBarConfig.borderColor);
             selfHealthBar.SetSegments(HealthBarMath.SegmentCount(max, healthBarConfig.hpPerSegment, healthBarConfig.maxSegments));
             selfHealthBar.SetHealth(HealthBarMath.Fraction(current, max), Time.deltaTime,
                 healthBarConfig.ghostHoldSeconds, healthBarConfig.ghostEaseSpeed);
-            selfHealthBar.SetNumberText($"{Mathf.CeilToInt(current)} / {Mathf.CeilToInt(max)}");
+
+            int hp = Mathf.CeilToInt(current);
+            int maxHp = Mathf.CeilToInt(max);
+            if (hp != lastSelfHpText || maxHp != lastSelfMaxText)
+            {
+                selfHealthBar.SetNumberText($"{hp} / {maxHp}");
+                lastSelfHpText = hp;
+                lastSelfMaxText = maxHp;
+            }
         }
 
         private void UpdateAbilities()
