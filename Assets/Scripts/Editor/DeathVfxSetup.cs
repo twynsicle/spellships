@@ -70,16 +70,16 @@ namespace Spellships.EditorTools
             main.playOnAwake = true; // spawned and left to play itself out, then destroyed by lifetime
             main.startLifetime = new ParticleSystem.MinMaxCurve(0.5f, 0.9f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.5f, 1.3f);  // gentle outward creep, not a jet
-            main.startSize = new ParticleSystem.MinMaxCurve(0.18f, 0.4f);  // small flecks, well under the hull
+            main.startSize = new ParticleSystem.MinMaxCurve(0.03f, 0.09f); // fine froth specks, a fraction of the hull
             main.startColor = new Color(0.86f, 0.93f, 1f, 0.85f);         // pale blue-white froth
             main.gravityModifier = 0.08f;                                  // keeps it pinned to the surface
-            main.maxParticles = 60;
+            main.maxParticles = 200;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.stopAction = ParticleSystemStopAction.Destroy; // self-cleans once the burst finishes
 
             var emission = ps.emission;
             emission.rateOverTime = 0f;
-            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 36) });
+            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 140) });
 
             // A flat disc lying on the water (normal up): particles fly out radially across the surface
             // rather than up into a column. A little scatter keeps the ring from reading as a clean circle.
