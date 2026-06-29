@@ -22,7 +22,7 @@ namespace Spellships.Ship
         [SerializeField] private float listRoll = 35f;
         [SerializeField] private float bowPitch = 18f;
 
-        [SerializeField] private GameObject foamPrefab;
+        [SerializeField] private GameObject surfaceFxPrefab;
         [SerializeField] private float waterY;
 
         [ContextMenu("Play Sink")]
@@ -35,9 +35,9 @@ namespace Spellships.Ship
             }
 
             Vector3 position = visual.position;
-            if (foamPrefab != null)
+            if (surfaceFxPrefab != null)
             {
-                Instantiate(foamPrefab, new Vector3(position.x, waterY, position.z), Quaternion.identity);
+                Instantiate(surfaceFxPrefab, new Vector3(position.x, waterY, position.z), Quaternion.identity);
             }
 
             GameObject wreck = Instantiate(visual.gameObject, position, visual.rotation);

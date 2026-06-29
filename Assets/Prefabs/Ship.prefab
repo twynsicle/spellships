@@ -467,7 +467,7 @@ MonoBehaviour:
   sinkDepth: 6
   listRoll: 35
   bowPitch: 18
-  foamPrefab: {fileID: 4305428502273547004, guid: 2eb26a87841aa854cb0138ed0412416c, type: 3}
+  surfaceFxPrefab: {fileID: 7383424459015433658, guid: 467ea4b6cb7eee240815015b5af4d7b9, type: 3}
   waterY: 0
   maxActiveWrecks: 24
 --- !u!1 &8808801375951153597

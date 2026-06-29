@@ -1,3 +1,4 @@
+using Spellships.Combat;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering.HighDefinition;
@@ -5,16 +6,19 @@ using UnityEngine.Rendering.HighDefinition;
 namespace Spellships.EditorTools
 {
     /// <summary>
-    /// Builds the death-effect VFX from code so it is reproducible and tweakable in one place: a white
-    /// foam material (over the shared <c>SoftParticle</c> sprite) and a one-shot <c>SinkFoam</c> burst that
-    /// blooms outward on the water where a wreck goes down. Assign the prefab to <c>DeathEffect.foamPrefab</c>
-    /// on the Ship and Enemy prefabs. Re-runnable from the menu. Mirrors <see cref="VfxSetup"/>.
+    /// Builds the death-effect VFX from code so it is reproducible and tweakable in one place: a soft
+    /// dark shadow material, a small bubble particle, and the <c>SinkSurfaceFx</c> prefab that pairs the
+    /// foam <see cref="WaterDecal"/> (reusing the wake decal material) with that shadow and the bubbles.
+    /// Assign the prefab to <c>DeathEffect.surfaceFxPrefab</c> on the Ship and Enemy prefabs.
+    /// Re-runnable and GUID-stable (assets modified in place). Mirrors <see cref="VfxSetup"/>.
     /// </summary>
     public static class DeathVfxSetup
     {
         private const string TexPath = "Assets/Textures/SoftParticle.asset";
-        private const string FoamMatPath = "Assets/Materials/SinkFoam.mat";
-        private const string FoamPrefabPath = "Assets/Prefabs/SinkFoam.prefab";
+        private const string ShadowMatPath = "Assets/Materials/SinkShadow.mat";
+        private const string BubbleMatPath = "Assets/Materials/SinkBubbles.mat";
+        private const string SurfaceFxPrefabPath = "Assets/Prefabs/SinkSurfaceFx.prefab";
+        private const string WakeDecalMatPath = "Assets/Art/Water/WakeDecal/WaterWakeDecal.mat";
 
         [MenuItem("Spellships/Setup/Build Death VFX")]
         public static void Build()
@@ -26,16 +30,24 @@ namespace Spellships.EditorTools
                 return;
             }
 
-            Material foamMat = CreateParticleMaterial(FoamMatPath, tex, new Color(0.95f, 0.98f, 1f, 1f));
-            BuildSinkFoam(foamMat);
+            Material wakeMat = AssetDatabase.LoadAssetAtPath<Material>(WakeDecalMatPath);
+            if (wakeMat == null)
+            {
+                Debug.LogError($"[DeathVfxSetup] Missing wake decal material at {WakeDecalMatPath}; cannot wire the foam decal.");
+                return;
+            }
+
+            Material shadowMat = CreateUnlitTransparent(ShadowMatPath, tex, new Color(0.02f, 0.05f, 0.08f, 0.55f));
+            Material bubbleMat = CreateUnlitTransparent(BubbleMatPath, tex, new Color(0.86f, 0.93f, 1f, 1f));
+            BuildSurfaceFxPrefab(wakeMat, shadowMat, bubbleMat);
             AssetDatabase.SaveAssets();
-            Debug.Log("[DeathVfxSetup] Built SinkFoam material + prefab.");
+            Debug.Log("[DeathVfxSetup] Built SinkShadow/SinkBubbles materials + SinkSurfaceFx prefab.");
         }
 
-        private static Material CreateParticleMaterial(string path, Texture2D tex, Color baseColor)
+        private static Material CreateUnlitTransparent(string path, Texture2D tex, Color color)
         {
             // Modify in place (never delete) so re-running keeps the GUID stable — the prefab references
-            // this material directly and would go magenta on a GUID change.
+            // these materials directly and would go magenta on a GUID change.
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
             var unlit = Shader.Find("HDRP/Unlit");
             if (m == null)
@@ -48,7 +60,7 @@ namespace Spellships.EditorTools
                 m.shader = unlit;
             }
             m.SetTexture("_UnlitColorMap", tex);
-            m.SetColor("_UnlitColor", baseColor);
+            m.SetColor("_UnlitColor", color);
             m.SetFloat("_SurfaceType", 1f); // transparent, alpha-blended
             m.SetFloat("_BlendMode", 0f);
             m.SetFloat("_ZWrite", 0f);
@@ -57,64 +69,57 @@ namespace Spellships.EditorTools
             return m;
         }
 
-        private static void BuildSinkFoam(Material mat)
+        private static void BuildSurfaceFxPrefab(Material wakeMat, Material shadowMat, Material bubbleMat)
         {
-            var go = new GameObject("SinkFoam");
-            var ps = go.AddComponent<ParticleSystem>();
+            var go = new GameObject("SinkSurfaceFx");
+            BuildBubbles(go.AddComponent<ParticleSystem>(), bubbleMat);
 
-            // Surface froth, deliberately unlike the cannon smoke: smoke is grey, rises, and billows;
-            // this stays flat on the water, spreads outward, is small and pale-blue, and is gone in ~1s.
-            var main = ps.main;
-            main.duration = 1.0f;
-            main.loop = false;
-            main.playOnAwake = true; // spawned and left to play itself out, then destroyed by lifetime
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.5f, 0.9f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.5f, 1.3f);  // gentle outward creep, not a jet
-            main.startSize = new ParticleSystem.MinMaxCurve(0.03f, 0.09f); // fine froth specks, a fraction of the hull
-            main.startColor = new Color(0.86f, 0.93f, 1f, 0.85f);         // pale blue-white froth
-            main.gravityModifier = 0.08f;                                  // keeps it pinned to the surface
-            main.maxParticles = 200;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.stopAction = ParticleSystemStopAction.Destroy; // self-cleans once the burst finishes
+            var fx = go.AddComponent<SinkSurfaceFx>();
+            var so = new SerializedObject(fx);
+            so.FindProperty("foamMaterial").objectReferenceValue = wakeMat;
+            so.FindProperty("shadowMaterial").objectReferenceValue = shadowMat;
+            so.ApplyModifiedPropertiesWithoutUndo();
 
-            var emission = ps.emission;
-            emission.rateOverTime = 0f;
-            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 140) });
-
-            // A flat disc lying on the water (normal up): particles fly out radially across the surface
-            // rather than up into a column. A little scatter keeps the ring from reading as a clean circle.
-            var shape = ps.shape;
-            shape.shapeType = ParticleSystemShapeType.Circle;
-            shape.radius = 0.5f;
-            shape.radiusThickness = 1f;
-            shape.arc = 360f;
-            shape.rotation = new Vector3(90f, 0f, 0f);
-            shape.randomDirectionAmount = 0.25f;
-
-            FadeAlpha(ps);
-            Grow(ps, 0.7f, 1.25f);
-
-            ps.GetComponent<ParticleSystemRenderer>().sharedMaterial = mat;
-            PrefabUtility.SaveAsPrefabAsset(go, FoamPrefabPath);
+            PrefabUtility.SaveAsPrefabAsset(go, SurfaceFxPrefabPath);
             Object.DestroyImmediate(go);
         }
 
-        private static void FadeAlpha(ParticleSystem ps)
+        private static void BuildBubbles(ParticleSystem ps, Material mat)
         {
+            // A few small bubbles welling up where the hull went under — a light accent over the foam
+            // decal and shadow, not the main event.
+            var main = ps.main;
+            main.duration = 1.2f;
+            main.loop = false;
+            main.playOnAwake = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.6f, 1.2f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.3f, 0.8f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.13f);
+            main.startColor = new Color(0.86f, 0.93f, 1f, 0.9f);
+            main.gravityModifier = -0.04f;                                 // gently buoyant
+            main.maxParticles = 24;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.stopAction = ParticleSystemStopAction.None;
+
+            var emission = ps.emission;
+            emission.rateOverTime = 0f;
+            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 14) });
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 16f;
+            shape.radius = 0.4f;
+            shape.rotation = new Vector3(-90f, 0f, 0f); // well up
+
             var col = ps.colorOverLifetime;
             col.enabled = true;
             var grad = new Gradient();
             grad.SetKeys(
                 new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                new[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0.7f, 0.4f), new GradientAlphaKey(0f, 1f) });
+                new[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0.7f, 0.5f), new GradientAlphaKey(0f, 1f) });
             col.color = new ParticleSystem.MinMaxGradient(grad);
-        }
 
-        private static void Grow(ParticleSystem ps, float from, float to)
-        {
-            var sol = ps.sizeOverLifetime;
-            sol.enabled = true;
-            sol.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, from), new Keyframe(1f, to)));
+            ps.GetComponent<ParticleSystemRenderer>().sharedMaterial = mat;
         }
     }
 }

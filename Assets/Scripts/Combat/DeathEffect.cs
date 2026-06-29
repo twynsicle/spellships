@@ -23,12 +23,12 @@ namespace Spellships.Combat
 
         [Header("Sink")]
         [Tooltip("Seconds from death until the wreck is fully under and removed. The ease-in plunge keeps " +
-            "it near the surface for most of this, so it reads as a darkening shape settling under the " +
-            "water (the water's ~2.5m absorption does the shadowing) before it plunges away.")]
+            "it near the surface early, then it noses under; match this to the surface effect's shadow so " +
+            "the shadow lingers for as long as the hull is sinking.")]
         [SerializeField] private float sinkDuration = 3.5f;
 
-        [Tooltip("How far (metres) the wreck drops below where it died before it is removed. Past roughly " +
-            "the water's absorption distance it has already faded into the deep, so this overshoots it.")]
+        [Tooltip("How far (metres) the wreck drops below where it died before it is removed. HDRP's water " +
+            "hides the submerged hull, so the dark shape you see is the surface effect's shadow, not this.")]
         [SerializeField] private float sinkDepth = 6f;
 
         [Tooltip("How far the wreck lists to one side (degrees); the side is random per wreck.")]
@@ -37,11 +37,12 @@ namespace Spellships.Combat
         [Tooltip("How far the bow dips as it founders (degrees).")]
         [SerializeField] private float bowPitch = 18f;
 
-        [Header("Foam")]
-        [Tooltip("Optional one-shot foam/bubble burst spawned at the waterline as the wreck goes down.")]
-        [SerializeField] private GameObject foamPrefab;
+        [Header("Surface effect")]
+        [Tooltip("Optional waterline effect spawned where the ship goes down: foam decal + dark shadow " +
+            "+ bubbles (the SinkSurfaceFx prefab).")]
+        [SerializeField] private GameObject surfaceFxPrefab;
 
-        [Tooltip("World Y of the water surface, where the foam burst is placed.")]
+        [Tooltip("World Y of the water surface, where the surface effect is placed.")]
         [SerializeField] private float waterY;
 
         [Tooltip("Above this many live wrecks the effect is skipped and the unit just vanishes, so a " +
@@ -99,9 +100,9 @@ namespace Spellships.Combat
             }
 
             Vector3 deathPosition = visual.position;
-            if (foamPrefab != null)
+            if (surfaceFxPrefab != null)
             {
-                Instantiate(foamPrefab, new Vector3(deathPosition.x, waterY, deathPosition.z), Quaternion.identity);
+                Instantiate(surfaceFxPrefab, new Vector3(deathPosition.x, waterY, deathPosition.z), Quaternion.identity);
             }
 
             // Past the cap, skip the wreck: leave the visual attached so it is destroyed with the root.
