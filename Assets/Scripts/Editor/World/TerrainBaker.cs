@@ -384,7 +384,7 @@ namespace Spellships.Editor
             // rather than getting tossed. HDRP's ocean defaults (windSpeed 30, chaos 0.8) produce
             // metre-scale waves that hulls visibly clip through, so dial the largest band right down.
             surface.largeWindSpeed = 16f;
-            surface.largeChaos = 0.6f;
+            surface.largeChaos = 0.66f;
             surface.largeBand0Multiplier = 0.85f;
 
             // Carry the fine ripples much further out and roughen the surface so the calm channel
@@ -396,10 +396,12 @@ namespace Spellships.Editor
             surface.endSmoothness = 0.72f;
             surface.smoothnessFadeDistance = 700f;
 
-            // Cold steel-blue water; a short-but-not-inky absorption keeps the channel reading icy
-            // and deep (not black), and caustics off removes floor light patterns that look shallow.
-            surface.scatteringColor = new Color(0.24f, 0.42f, 0.50f);
-            surface.absorptionDistance = 2.5f;
+            // Dark charcoal steel-blue water; a short-but-not-inky absorption keeps the channel reading
+            // icy and deep (heavy, not black), and caustics off removes floor light patterns that look
+            // shallow. Kept dark on purpose so the cold water sits below the snow/sky in value and the
+            // ships and bright magic read against it.
+            surface.scatteringColor = new Color(0.12f, 0.24f, 0.32f);
+            surface.absorptionDistance = 2.2f;
             surface.caustics = false;
         }
 

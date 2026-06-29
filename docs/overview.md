@@ -7,22 +7,37 @@ manages **positioning** and (later) upgrades.
 This doc is the entry point for the gameplay foundation. Keep it terse and in
 sync with the code (see the sync rule in `CLAUDE.md`).
 
-## Aesthetic (snowy winter)
+## Aesthetic (gritty northern fjord)
 
-The look is a **snowy winter fantasy** — cold, pale, desaturated, with a faint
-purple lift in the shadows (it replaced the earlier tropical/pirate look). It's
-assembled from four edit-time, data-driven systems on top of the baked world:
+The look is a **gritty northern fantasy fjord** — cold, weathered, and dramatic:
+dark steel-blue water, dark rock with snow only on the flats, a **low golden winter
+sun** breaking through brooding storm cloud, and **deep shadow masses** for strong
+silhouettes (it succeeds the earlier flat, washed-out "snowy winter" pass; the
+art-direction target is in the design brief). It's assembled from edit-time,
+data-driven systems on top of the baked world:
 
 - **Mood / sky / post** live in **`Assets/Settings/SnowMood.asset`**, a HDRP
   `VolumeProfile` applied through a **`Sky and Fog Volume`** (a global `Volume`,
   priority 10) instantiated from **`Assets/Prefabs/SkyAndFogVolume.prefab`**. The
   volume prefab is present in **both** the **Game** scene and the **Sandbox**
   look-dev scene, so the same atmosphere is iterated in Sandbox. The profile holds:
-  an **HDRI sky** (`HDRISky`, cubemap `Assets/Art/Sky/SnowOvercastSky.png` — a
-  TextureCube; intensity mode Exposure, exposure ~13), **`Exposure` Fixed ~12**,
-  volumetric **`Fog`** (meanFreePath ~900, cool albedo), and a cold colour grade —
-  `ColorAdjustments` saturation ≈ −24, `WhiteBalance` temperature ≈ −20,
-  `ShadowsMidtonesHighlights` with purple-lifted shadows, and Neutral `Tonemapping`.
+  an **HDRI sky** (`HDRISky`, cubemap `Assets/Art/Sky/FjordSkySide.png` — an
+  AI-generated dramatic low-sun fjord skybox, clean distant horizon over open water;
+  intensity mode Exposure, exposure ~13), **`Exposure` Fixed ~12**, an
+  **`IndirectLightingController`** that **cuts indirect/ambient diffuse to ~0.4** —
+  the key drama lever: the bright overcast sky was flooding the shadows with fill, so
+  dialling ambient down is what makes shadow masses go genuinely dark — volumetric
+  **`Fog`** pulled well back (meanFreePath ~2800, max height ~30, cool steel-blue
+  tint) so the distance reads as cold depth rather than a white wash, and a
+  high-contrast cold grade — `ColorAdjustments` contrast ≈ 26 / saturation ≈ −16,
+  `ShadowsMidtonesHighlights` cool-indigo shadows + warm-gold highlights, a subtle
+  `Vignette` (~0.32), `MotionBlur` tamed to ~0.12 (the HDRP default profile's 0.5 was
+  smearing everything in motion and hurting readability), and Neutral `Tonemapping`.
+  The **sun** is a low directional light (~18° pitch) coming from the **side, across
+  the ±Z lane** (azimuth ~270°) so both teams get symmetric light and neither end
+  hoards the shadow cover; warm (~4300 K), eased to ~78 000 lux so sunlit snow reads
+  off-white rather than blown, soft shadows on. **Mirror the sun in BOTH `Sandbox`
+  and `Game`** — it's a per-scene light, not part of the shared profile.
   **Note:** the HDRP **Default Settings Volume Profile is *not* the mood source** and
   must not be relied on for the sky — it was corrupted by fragile sub-asset
   serialization (its override list silently emptied on a reimport), so the mood is
@@ -31,10 +46,14 @@ assembled from four edit-time, data-driven systems on top of the baked world:
   `AssetDatabase.AddObjectToAsset(component, profile)` or `SaveAssets` writes
   `components: []` to disk and the profile loses everything on the next restart.
 - **Terrain albedo** is data-driven from `MapLayout`'s **Winter ground** fields and
-  baked by `TerrainBaker` (see World & terrain): snow on the flats, earth on the
-  banks, dark rock on steep faces and the waterline, broken up by noise.
-- **Water** is the HDRP Water System surface, retuned **cold steel-blue** for a
-  calm-but-not-glassy channel (`BuildWater` in `TerrainBaker`).
+  baked by `TerrainBaker` (see World & terrain): dirty off-white snow on the flats,
+  dark earth on the banks, near-black rock on steep faces and the waterline, heavily
+  broken up by noise so snow reads as a selective dusting, not a blanket. (The flats
+  stay snow-dominated because the playable terrain is a flat plateau — true
+  rock-dominant cliffs are a later geometry pass, not a palette change.)
+- **Water** is the HDRP Water System surface, retuned **dark charcoal steel-blue**
+  (heavy, deep, slightly choppier) so it sits below the snow/sky in value and ships +
+  magic read against it (`BuildWater` in `TerrainBaker`).
 - **Decoration** is snow pines + snow-capped rocks (`DecorationScatter`), and
   **shore mist** is a band of low fog banks (`MistScatter`) — both below.
 
@@ -157,8 +176,9 @@ edit-time and **must be re-run in BOTH `Sandbox` and `Game`** after changing
   contour. It's sampled by the mesh's planar world-XZ UVs on a stock **HDRP/Lit** material
   (HDRP/Lit can't read vertex colour, so the blend is baked to a texture). The **authored
   winter values live in `Assets/Configs/MapLayout.asset` and are the source of truth** (current
-  first-pass values are roughly `snowColor` ≈ (0.84,0.86,0.90), `snowPatchiness` ≈ 0.45,
-  `snowSlopeMin` ≈ 18, `snowShoreHeight` ≈ 0.8 — read the asset, don't treat these as canonical).
+  values are roughly `snowColor` ≈ (0.58,0.61,0.67) (dirty off-white), `rockColor` ≈ (0.17,0.17,0.19)
+  (near-black), `snowPatchiness` ≈ 0.88, `snowSlopeMin` ≈ 12, `snowShoreHeight` ≈ 1.8 — read the
+  asset, don't treat these as canonical).
   `WorldWater` is an **HDRP Water System** `WaterSurface` (see below). It's plain static scene
   geometry (no NetworkObject), and the bake saves the scene; re-bake after editing the map.
   (`Spellships/Setup/Build World` re-creates the data + wiring.)
