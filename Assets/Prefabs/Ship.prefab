@@ -147,6 +147,7 @@ GameObject:
   - component: {fileID: 440526614136761005}
   - component: {fileID: 3033016565618341627}
   - component: {fileID: 4065493754739238986}
+  - component: {fileID: 3939132212763278366}
   m_Layer: 0
   m_Name: Ship
   m_TagString: Untagged
@@ -340,6 +341,7 @@ MonoBehaviour:
   - {fileID: 3660041294122669135}
   maxTrackTime: 0.5
   aimToleranceDeg: 6
+  targetScanInterval: 0.1
 --- !u!114 &8152893442685244874
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -446,6 +448,28 @@ MonoBehaviour:
   sternOffset: 2
   maxAmplitude: 0
   maxFoam: 10
+  screenMargin: 200
+--- !u!114 &3939132212763278366
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8748343693216212388}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 44a4ecaf1e87f37419391dff293cc914, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spellships::Spellships.Combat.DeathEffect
+  ShowTopMostFoldoutHeaderGroup: 1
+  visual: {fileID: 4243733882042779634}
+  sinkDuration: 3.5
+  sinkDepth: 6
+  listRoll: 35
+  bowPitch: 18
+  surfaceFxPrefab: {fileID: 7383424459015433658, guid: 467ea4b6cb7eee240815015b5af4d7b9, type: 3}
+  waterY: 0
+  maxActiveWrecks: 24
 --- !u!1 &8808801375951153597
 GameObject:
   m_ObjectHideFlags: 0

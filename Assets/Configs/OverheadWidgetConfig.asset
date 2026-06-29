@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a08c2129d7eaca44dbcbd649d040c03a, type: 3}
+  m_Name: OverheadWidgetConfig
+  m_EditorClassIdentifier: Spellships::Spellships.Configs.OverheadWidgetConfig
+  barWidth: 64
+  barHeight: 7
+  shipHeight: 2
+  creepHeight: 1.5
+  turretHeight: 4.5
+  outpostHeight: 2.5
+  allyFill: {r: 0.62, g: 0.8, b: 0.95, a: 1}
+  enemyFill: {r: 0.78, g: 0.55, b: 0.72, a: 1}
+  emptyColor: {r: 0.18, g: 0.13, b: 0.24, a: 0.85}
+  ghostColor: {r: 0.93, g: 0.9, b: 0.96, a: 0.9}
+  tickColor: {r: 0.08, g: 0.06, b: 0.12, a: 0.9}
+  borderColor: {r: 0.04, g: 0.03, b: 0.07, a: 0.95}
+  hpPerSegment: 25
+  maxSegments: 12
+  ghostHoldSeconds: 0.3
+  ghostEaseSpeed: 0.6
+  nameFontSize: 20
+  nameGap: 0
+  alwaysShowHealthOnOutposts: 1
+  alwaysShowHealthOnTurrets: 1
+  showNumbersOnOutposts: 0
+  showNumbersOnTurrets: 0
+  numberFontSize: 11
+  fadeStartDistance: 90
+  fadeEndDistance: 160
+  nearScale: 1
+  farScale: 0.7
+  screenMargin: 64

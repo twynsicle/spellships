@@ -2,6 +2,10 @@
     <ui:VisualElement name="hud" class="hud" picking-mode="Ignore">
         <Style src="Hud.uss" />
 
+        <!-- World-anchored layer for floating health bars + nameplates (built in
+             WorldHealthBarsController). First child so it sits behind the HUD chrome. -->
+        <ui:VisualElement name="world-overlay" class="world-overlay" picking-mode="Ignore" />
+
         <!-- Center targeting crosshair for aiming abilities 1-4 -->
         <ui:VisualElement name="crosshair" class="crosshair" picking-mode="Ignore">
             <ui:VisualElement class="crosshair__line crosshair__line--horizontal" picking-mode="Ignore" />
@@ -22,11 +26,19 @@
             </ui:VisualElement>
         </ui:VisualElement>
 
-        <!-- Bottom-center cluster: a static XP bar stacked above the ability bar, pinned together to the
-             bottom edge so they move as one. Ability slots are built in HudController; the frame wrappers
-             carry the skeuomorphic plaque art and the inner elements keep their names for queries.
-             The XP bar is presentation-only for now (not wired to any progression system). -->
+        <!-- Bottom-center cluster: the ability plaque flanked by a self-health bar above and an XP bar
+             below, pinned together to the bottom edge so they move as one. Ability slots are built in
+             HudController; the frame wrappers carry the skeuomorphic plaque art and the inner elements
+             keep their names for queries. The XP bar is presentation-only for now (not wired to any
+             progression system).
+             Paint order matters here: both bars are listed BEFORE the ability plaque so the plaque draws
+             on top of them and its trim overlaps each bar's edge (UI Toolkit has no z-index — paint order
+             is document order). The XP bar is absolutely positioned to sit in the bottom strip while still
+             painting behind the plaque. -->
         <ui:VisualElement name="bottom-center" class="bottom-center" picking-mode="Ignore">
+            <ui:VisualElement name="self-health-frame" class="bar-frame self-health-bar-frame" picking-mode="Ignore">
+                <ui:VisualElement name="self-health-track" class="bar-track self-health-track" picking-mode="Ignore" />
+            </ui:VisualElement>
             <ui:VisualElement name="xp-bar-frame" class="bar-frame xp-bar-frame" picking-mode="Ignore">
                 <ui:VisualElement name="xp-track" class="bar-track xp-track" picking-mode="Ignore">
                     <ui:VisualElement name="xp-fill" class="xp-fill" picking-mode="Ignore" />

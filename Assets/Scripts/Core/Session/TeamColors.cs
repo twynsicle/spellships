@@ -48,5 +48,12 @@ namespace Spellships.Session
             string[] names = team == Team.Friendly ? friendlyNames : enemyNames;
             return names[Mathf.Clamp(index, 0, names.Length - 1)];
         }
+
+        /// <summary>
+        /// The display name for an AI fill ship — its colour name prefixed with "[AI] " (e.g.
+        /// "[AI] Orange"). AI seats have no roster entry, so this colour-derived name is their single
+        /// canonical label, shared by the scoreboard and the overhead nameplate.
+        /// </summary>
+        public static string AiName(Team team, int index) => "[AI] " + NameFor(team, index);
     }
 }

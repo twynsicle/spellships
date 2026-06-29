@@ -1,3 +1,4 @@
+using Spellships.UI;
 using UnityEngine;
 using UnityEngine.Rendering.HighDefinition;
 
@@ -12,6 +13,10 @@ namespace Spellships.Ship
     ///
     /// The decal lives on its own world-space object (not parented), so the ship's transform scale
     /// never distorts the wake footprint and it always projects flat onto the sea.
+    ///
+    /// Only ships on screen draw a wake: HDRP caps the number of live water decals, and off-camera
+    /// wakes nobody can see would burn through that budget and start dropping visible ones. Each
+    /// off-screen ship simply parks its decal inactive until it comes back into view.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class ShipWakeDecal : MonoBehaviour
@@ -37,9 +42,13 @@ namespace Spellships.Ship
         [Tooltip("Peak foam strength at full speed (the WaterDecal foam dimmers; >1 over-drives the foam).")]
         [SerializeField] private float maxFoam = 10f;
 
+        [Tooltip("A wake still draws while its ship is within this many pixels of the screen edge, so it doesn't pop out the instant the hull leaves view.")]
+        [SerializeField] private float screenMargin = 200f;
+
         private WaterDecal decal;
         private Transform decalTransform;
         private Vector3 lastPos;
+        private Camera mainCamera;
 
         private void Awake()
         {
@@ -82,7 +91,7 @@ namespace Spellships.Ship
             lastPos = pos;
 
             float strength = Mathf.Clamp01((speed - minSpeed) / Mathf.Max(0.01f, speedForMax - minSpeed));
-            bool active = strength > 0.01f;
+            bool active = strength > 0.01f && IsOnScreen(pos);
             decal.gameObject.SetActive(active);
             if (!active)
             {
@@ -97,6 +106,24 @@ namespace Spellships.Ship
             decal.amplitude = maxAmplitude * strength;
             decal.surfaceFoamDimmer = maxFoam * strength;
             decal.deepFoamDimmer = maxFoam * strength;
+        }
+
+        // True when the hull is on screen (plus a margin). Reuses the overlay projection helper that
+        // already owns the behind-camera / off-screen edge cases. Before a camera exists (early boot)
+        // we leave the wake on — nothing is rendering yet, so there's no decal budget to protect.
+        private bool IsOnScreen(Vector3 worldPos)
+        {
+            if (mainCamera == null)
+            {
+                mainCamera = Camera.main;
+                if (mainCamera == null)
+                {
+                    return true;
+                }
+            }
+
+            Vector3 screenPoint = mainCamera.WorldToScreenPoint(worldPos);
+            return WorldOverlayProjection.IsVisible(screenPoint, Screen.width, Screen.height, screenMargin);
         }
     }
 }

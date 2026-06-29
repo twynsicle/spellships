@@ -85,7 +85,9 @@ edit-time and **must be re-run in BOTH `Sandbox` and `Game`** after changing
   creeps/towers/outposts are **paler dots** — five **ability icons** with radial cooldown /
   active-effect sweeps, a static **XP bar** above the ability slots (presentation-only, not yet
   wired), a bottom-left **speed** value + bar, a center **crosshair** for aiming
-  abilities, and a centred **respawn countdown** radial shown while the local ship is dead.
+  abilities, a centred **respawn countdown** radial shown while the local ship is dead, and the local
+  player's own **health bar** (XP-bar styled, always visible with a number, segments + ghost) above the
+  ability plaque.
   The HUD is dressed with **skeuomorphic metal/wood frames** (`Assets/UI/Frames/`, all 9-sliced —
   note `-unity-slice-scale` needs a `px` unit): the ability bar is a wood plaque
   (`AbilityFrame.png`, `.ability-bar-frame`) pulled down to overlap the XP bar so the two read as
@@ -95,6 +97,27 @@ edit-time and **must be re-run in BOTH `Sandbox` and `Game`** after changing
   and must be re-baked after terrain colour changes so it stays in the snow palette. Iterate on the
   HUD in **`HudSandbox.unity`** (a ship + the HUD with dummy data via `HudPreviewPopulator`), not the
   lobby→game flow.
+- **Overhead widgets — health bars + nameplates** (`WorldHealthBarsController`, a second component on
+  the HUD `UIDocument`): a screen-space overlay that projects each live combatant's world point to the
+  screen and pools an `OverheadWidget` (an `OverheadWidget` stacks a nameplate above a
+  `HealthBarElement`, each shown/hidden independently), anchored over each entity's **visual centre**
+  (the transform pivot can sit well off-centre). Every ship except the local player's **always** shows
+  a **nameplate in the player's palette colour** (regardless of health) — real players from the roster,
+  AI fill labelled `[AI] <colour>`; creeps/structures get no name. The **health bar** shows only when
+  damaged for ships/creeps (hidden at full to cut clutter), but **outposts and turrets stay visible
+  even at full** (important, low-clutter — `OverheadWidgetConfig.alwaysShowHealthOn*`); all hide once
+  dead / before a client's health syncs. The bar is **tinted by allegiance** relative to the local
+  player (muted pastel-blue allies / muted rose-purple enemies), with **fixed-HP tick segments** (a
+  tougher entity shows more ticks — the absolute-HP read) and a **lagging "ghost" trail** for recent
+  damage; outposts add a **numeric readout**. The **local player's own health** is *not* shown here — it's a fixed HUD
+  bar (below) so it isn't stuck distractingly in screen-centre. Tuning is data-driven via
+  `OverheadWidgetConfig`; reads the already-replicated `Health.Current`. (UI Toolkit screen-overlay panels
+  can't be captured offscreen under HDRP, so verify with a real GameView shot. World→panel positioning
+  needs a manual Y flip — `Screen.height - y` — since `ScreenToPanel` doesn't flip.)
+- **The local player's own health** is a fixed HUD bar styled like the XP bar (shared `.bar-frame`),
+  built by `HudController` from a `HealthBarElement` and driven each frame from the local ship's
+  `Health`. **Always visible (even at full)** with a **numeric value**, plus the same segments + ghost
+  trail. It sits above the ability plaque; the **XP bar moved to below** the abilities.
 - AD units (**creeps**) spawn in **waves** from a **fixed point on each lane** — a burst of pulses
   (one unit per lane each, ~1s apart) then a pause before the next group — and march down their lane
   toward the enemy base (friendly forward, enemy in reverse) — each holding a **fixed sideways slot** so a
@@ -270,7 +293,7 @@ Built on **Netcode for GameObjects** from day one:
 | `Ship/PushbackMath` | Pure push-back force curve (unit tested). |
 | `Ship/KeelMath` | Pure keel/lateral-grip velocity model — frame-rate-independently bleeds sideways skid so the hull tracks its heading (unit tested). |
 | `Ship/BobOnWater` | Visual-only buoyancy on the ship's `Visual` child (on both the Ship and Enemy prefabs): heave + pitch/roll sampled from the HDRP water surface via `WaterProbe` at the ship's position so the bob rides the swell the player sees; never touches physics or replication. Tuned for heavy hulls on a gentle river (heave 0.5, tilt 0.3). Also owns the cosmetic artillery **recoil kick** (`AddRecoilKick`): an accumulating stern-dip pitch overlaid on the bob that eases back slowly (each shot adds a step), since the ship's Rigidbody is locked to the water plane and can't recoil through physics. |
-| `Ship/ShipWakeDecal` | Ship wake as an HDRP **Water Decal** (foam-only) projected onto the surface, centred near the hull and trailing, strength scaled by speed; reads its own transform delta so it works on owner and remote peers; no networking. On **both** the Ship and Enemy prefabs (the old particle `ShipWake` is retired). Footprint 7×16; `maxFoam` 10 (over-drives the foam dimmers) and `speedForMax` 20 (foam ramps with speed, countering the dwell-thinning). `maxAmplitude` defaults 0 — deformation carving is wired but off because it flickered at every amplitude. |
+| `Ship/ShipWakeDecal` | Ship wake as an HDRP **Water Decal** (foam-only) projected onto the surface, centred near the hull and trailing, strength scaled by speed; reads its own transform delta so it works on owner and remote peers; no networking. Only ships **on screen** (plus a pixel margin, via `WorldOverlayProjection.IsVisible`) draw a wake, so off-camera ships don't burn through HDRP's live-water-decal budget. On **both** the Ship and Enemy prefabs (the old particle `ShipWake` is retired). Footprint 7×16; `maxFoam` 10 on the player Ship but 4 on the lighter creep (a sparser wake, and easier on the decal budget) — both over-drive the foam dimmers — and `speedForMax` 20 (foam ramps with speed, countering the dwell-thinning). `maxAmplitude` defaults 0 — deformation carving is wired but off because it flickered at every amplitude. |
 | `World/WaterProbe` | Single access point for water height/normal: wraps HDRP's synchronous CPU query `WaterSurface.ProjectPointOnWaterSurface` (`SampleHeight`/`SampleDisplacement`/finite-difference `SampleNormal`) with a flat fallback; domain-reload-safe statics. Read by `BobOnWater`, `ShipWake`, and `ImpactVfxPool` (fallback path unit tested). |
 | `World/SandboxMover` | Look-dev only: drives a transform around a flat circular loop at constant speed so wake/bob/water feel can be evaluated in the `Sandbox` scene without the netcode match flow. Never spawned in the shipping game. |
 | `Ship/AbilityController` | Server-auth special abilities (keys 1-4) + slot-0 mirror; replicated per-slot timers; data-driven executors. Artillery (slot 1) fires from the rear double gun: a big muzzle plume per shot and a per-shot recoil kick (`BobOnWater.AddRecoilKick`, `AbilityConfig.recoilImpulse`), both shown on every peer. |
@@ -284,7 +307,7 @@ Built on **Netcode for GameObjects** from day one:
 | `Combat/Combatant` | Single team identity + `CombatantKind` (ship/unit/structure[outpost]/turret) for anything damageable; registers with `CombatantRegistry`. |
 | `Combat/CombatantRegistry` | List of live combatants on every peer (server scans it for targeting, clients for the minimap); an instance **owned by `MatchController`** (reached via `MatchController.Combatants`), so its lifetime is the match's rather than static. |
 | `Combat/DamageResolver` | Shared server hit/AoE resolution: damages any opposing-team `Combatant`. |
-| `Combat/Health` | Networked health; server-only damage (+ shield multiplier). `TakeDamage`/`OnDied` carry the attacking `CombatantId` for kill attribution. Despawns on death unless `despawnOnDeath` is off — bases keep it off so a fallen base lingers as a husk through the end banner. |
+| `Combat/Health` | Networked health; server-only damage (+ shield multiplier). `TakeDamage`/`OnDied` carry the attacking `CombatantId` for kill attribution. Despawns on death unless `despawnOnDeath` is off — bases keep it off so a fallen base lingers as a husk through the end banner. Ships/creeps despawn but `DeathEffect` turns the despawn into a sinking wreck. |
 | `Combat/HealthMath` | Pure clamp/death helper (unit tested). |
 | `Combat/ShieldMath` | Pure damage-mitigation helper (unit tested). |
 | `Combat/AbilityTimers` | Pure Ready/Active/Cooling slot timer; blittable for replication (unit tested). |
@@ -298,13 +321,22 @@ Built on **Netcode for GameObjects** from day one:
 | `Combat/ArtilleryProjectile` | Server-spawned arcing shell; AoE blast on impact. Sails through scenery (incl. the seabed collider) and detonates on the water plane (a plume) or an enemy hull (splinters), tagged via `ImpactKind`. |
 | `Combat/ImpactVfxPool` | Client-local pools of cosmetic effects: impact spurt/splinters keyed by `ImpactKind` (played off the replicated despawn, no RPC), plus a **muzzle flash** (`PlayMuzzle`: flash + smoke + sparks, scaled up for the artillery piece) played from each shot via a cheap per-shot RPC. A domain-reload-safe singleton on `WorldRoot`, pools sized past a full radial burst. Fed the `WaterSplash`, `WoodHit`, and `MuzzleFlash` ParticleSystem prefabs. |
 | `Combat/TeamColorAccent` | Tints a combatant's team-accent material slots via a per-slot `MaterialPropertyBlock`; accent slots matched by material name (empty list = whole model). Ships wear their per-player palette colour (`ShipAgent.ColorIndex` → `TeamColors`); creeps/buildings wear the flat team tint (`TeamPalette`). On Ship/Enemy/Outpost/Turret. |
+| `Combat/DeathEffect` | Turns a ship/creep's instant despawn into a sinking wreck. The server flags a replicated `dying` marker on `Health.OnDied` (the moment before despawn, so it rides the despawn out — the projectile-impact pattern); every peer then, in `OnNetworkDespawn`, detaches the `Visual` node so it outlives the network object, hands it to a `SinkingHusk`, and spawns the `SinkSurfaceFx` at the waterline. The marker tells a real death apart from a teardown despawn (match end / scene unload), which still blinks out. Cosmetic and client-local; capped so a wave of deaths can't flood the scene with wrecks. On Ship/Enemy. |
+| `Combat/SinkingHusk` | Cosmetic wreck animator on a detached model node: drives it down and over via `SinkMath` until it is well under the water, then destroys it; disables the node's `BobOnWater` so it founders instead of bobbing. Never networked — each peer runs its own. |
+| `Combat/SinkSurfaceFx` | The waterline half of a death (the hull is a separate `SinkingHusk`): an HDRP `WaterDecal` foam bloom (only WaterDecals draw onto the water; reuses the wake decal material), a soft dark shadow quad that holds then fades (HDRP water hides the submerged hull, so the shadow is drawn explicitly), and a few bubble particles. Self-timed, cosmetic, client-local. |
+| `Combat/SinkPreview` | Sandbox-only helper (on `SandboxShip_Player`): a `Play Sink` context-menu action that clones the visual and runs a `SinkingHusk` + `SinkSurfaceFx`, for tuning the sink feel without the lobby→game netcode. |
 | `Combat/TeamPalette` | Canonical team-identity colours (blue / red), sourced from `TeamColors` and shared by the non-ship accents and the minimap blips. Absolute colours; the HUD decides which team is "us" per the local player. |
 | `Enemies/RouteFollower` | Server-only: marches a creep along its assigned lane, turning to face its travel direction (so enemy units, who walk it in reverse, lead with the bow); halts while its `WeaponController` has a target in range (stops for creeps/ships/outposts, never towers) and resumes when clear. Each unit tracks a **fixed lateral slot** off the centerline (assigned at spawn), travelling its own parallel sub-lane, so a wave fans into a band across the lane instead of funnelling single-file onto the centerline — seeking the bare waypoint would snap every unit onto the centre and collapse the spread. The slot's sign is the travel-perpendicular, so the two teams ride opposite sides and meet down the middle. A light bounded separation keeps units sharing a slot from stacking nose-to-tail; facing comes from the stable lane-segment direction (no weaving or flipping). |
 | `Enemies/RouteFollowMath` | Pure waypoint-advance / lane-direction math (unit tested). |
 | `Enemies/SpawnGroupTimer` | Pure wave-cadence timer: a burst of pulses spaced apart, then a longer gap before the next group (unit tested). |
 | `Enemies/OutpostSpawner` | Server-only wave spawner for its team (`SpawnGroupTimer`): each pulse releases one unit on **every** lane, each given a random lateral slot (used for both its spawn position and its `RouteFollower` offset) so the wave starts already fanned across the lane; capped per team as a safety ceiling. |
-| `UI/HudController` | Drives the UI Toolkit HUD: minimap (terrain backdrop + ship boat-markers in each ship's true colour with a local camera cone + paler unit/structure dots; rotated so the local player's base is at the bottom), ability cooldown sweeps, speed bar, crosshair, and a centred **respawn countdown** radial while the local ship is dead (driven client-side from `MatchController.RespawnDelay`). Banner + minimap orientation key off the local player's team (`SessionManager` roster). |
+| `UI/HudController` | Drives the UI Toolkit HUD: minimap (terrain backdrop + ship boat-markers in each ship's true colour with a local camera cone + paler unit/structure dots; rotated so the local player's base is at the bottom), ability cooldown sweeps, speed bar, crosshair, the local player's own **health bar** (a `HealthBarElement` in the HUD, always visible with a number, driven from the local ship's `Health`; uses `OverheadWidgetConfig`), and a centred **respawn countdown** radial while the local ship is dead (driven client-side from `MatchController.RespawnDelay`). Banner + minimap orientation key off the local player's team (`SessionManager` roster). |
 | `UI/RadialCooldown` | Custom `VisualElement` drawing a radial cooldown/effect sweep via `Painter2D`. |
+| `UI/WorldHealthBarsController` | Second component on the HUD `UIDocument`: pools an `OverheadWidget` per live combatant (except the local player), screen-projected from world points (anchored over each entity's visual centre), mirroring the minimap's pool/prune loop. Every ship except the local player's shows a nameplate (palette colour; AI labelled `[AI] <colour>`); the bar shows only when damaged (allegiance-tinted, tick segments, ghost trail), outposts add a number. Reads replicated `Health.Current`; tuned by `OverheadWidgetConfig`. |
+| `UI/OverheadWidget` | Per-entity container that stacks a nameplate above a `HealthBarElement` at the entity's screen anchor; each child shows/hides independently (a full-health enemy still shows its name) via fixed offsets so toggling one never reflows the other. |
+| `UI/HealthBarElement` | Custom `VisualElement` (`Painter2D`): one bar — empty track, lagging ghost trail, live fill, fixed-HP tick separators, border — plus an optional numeric readout centred over it; owns its ghost easing, repaints only on change. Reused by the overhead widgets and the HUD self-bar. |
+| `Core/UI/HealthBarMath` | Pure health-bar maths: fill fraction, full-health/pre-spawn hide test, tick-segment count, downward-only ghost easing (unit tested, Core). |
+| `Core/UI/WorldOverlayProjection` | Pure world-overlay helpers: behind-camera/off-screen cull and distance alpha/scale falloff over a `WorldToScreenPoint` result (unit tested, Core). |
 | `UI/HudPreviewPopulator` | **Preview-only** (`[ExecuteAlways]`): fills the HUD with dummy ability slots / speed / minimap so the layout can be iterated in the `HudSandbox` scene without the netcode match flow. Not used in a real match (that's `HudController`). |
 | `UI/MinimapProjection` | Pure world-XZ → normalized minimap projection over a per-axis rectangle, so the frame matches the map's shape (unit tested). |
 | `UI/MinimapShipMarker` | `Painter2D` minimap marker: a boat that points the ship's heading, plus a camera-angle cone for the local ship. |
@@ -328,6 +360,7 @@ Built on **Netcode for GameObjects** from day one:
 | `Core/Session/ScoreTally` | Pure scoring rules: which column a kill counts toward, the scoreboard-row actor (player / AI ship / creeps / towers), a per-row tally, and the results ranking (`CompareShipRank`: ships, then towers, then creeps) (unit tested, Core). |
 | `Core/Combat/CombatantKind` | Ship/Unit/Structure/Turret enum (drives targeting, the unit cap, minimap, scoring) (Core). |
 | `Core/Combat/CombatantId` | Blittable kill-attribution id — a real player (by client id), a team's creeps or towers (by team), or None; threaded through the damage chain (Core). |
+| `Core/Combat/SinkMath` | Pure sinking-wreck motion curve: vertical plunge, list-roll, and bow-pitch over time (the wreck lists early then noses under with gathering speed), driving `SinkingHusk` (unit tested, Core). |
 | `Editor/World/TerrainBaker` | Edit-time bake (`Spellships/Bake Terrain From MapLayout`): relief mesh (gentle banks + rolling hills) with planar UVs, the **snow/earth/rock shore-albedo texture** baked by slope + height + two-octave noise from `MapLayout`'s Winter ground fields (with a soft foam line at the waterline) on HDRP/Lit, and the `WorldWater` **HDRP `WaterSurface`** (cold steel-blue, gentle wide-river swell, icy/deep look via short absorption + caustics off, foam/deformation/script-interactions on); saves the scene. |
 | `Editor/World/DecorationScatter` | Edit-time, seeded scatter (`Spellships/Scatter Decoration`) of snow props under `WorldDecor` — snow pines (`PineSnowA`/`PineSnowB`) + snow-capped rocks (`RockSnowA`) as GLBs under `Assets/Art/Snow/` (needs `com.unity.cloud.gltfast`), plus bare-rock/camp accents; seated on the relief, clear of water/bases/turrets. |
 | `Editor/World/MistScatter` | Edit-time scatter (`Spellships/Scatter Shore Mist`) of 18 broad, low, land-centred `LocalVolumetricFog` banks under a `ShoreMist` root, seated near the waterline so cold pale mist hugs the shores; renders only while the scene's Sky and Fog volume (`SnowMood`) has volumetric fog on. |
@@ -337,6 +370,7 @@ Built on **Netcode for GameObjects** from day one:
 | `Editor/SessionSetup` | Menu `Spellships/Setup/Build Session`: creates `SessionConfig` and registers the four loop scenes (Bootstrap/Lobby/Game/Results) in the build settings. |
 | `Editor/ArtSetup` | Menu `Spellships/Setup/Apply Quaternius Art`: swaps the placeholder primitives on the combatant prefabs for the Quaternius models (each a uniformly scaled `Visual` child; folds the old root scale onto the collider; binds the pirate atlas). Re-runnable; the per-model scale/yaw/offset table is the place to tune placement. |
 | `Editor/VfxSetup` | Menu `Spellships/Setup/Build Impact VFX`: builds the soft particle sprite, the water-spurt/wood-hit particle materials, and their ParticleSystem prefabs from code. Re-runnable and **GUID-stable** (modifies assets in place, never delete+recreate) so dependents like the wakes don't break to magenta. |
+| `Editor/DeathVfxSetup` | Menu `Spellships/Setup/Build Death VFX`: builds the `SinkShadow`/`SinkBubbles` materials and the `SinkSurfaceFx` prefab (foam `WaterDecal` reusing the wake material + dark shadow quad + bubble particles) for `DeathEffect`. Re-runnable and GUID-stable. |
 | `Core/RequireReference` | Helper: fail loud + disable a component when a required serialized reference is unassigned. |
 
 ## Config assets (`Assets/Configs/`)
@@ -362,6 +396,11 @@ All tuning lives in ScriptableObjects, editable in the Inspector:
   `snowSlopeMin`/`snowSlopeMax`, `snowShoreHeight`, `snowNoiseFrequency`, `snowPatchiness` —
   the source of truth for the baked terrain albedo), base positions, turret sites, and
   decoration scatter params (spacing, shore margin, clearance, seed).
+- `OverheadWidgetConfig` — the look of everything that floats above an entity (overhead widgets +
+  the reused HUD self-bar): bar size, per-kind height above the entity, the muted allegiance-tinted
+  palette (ally/enemy fill, deep-purple empty, ghost trail, ticks, border), `hpPerSegment`/`maxSegments`
+  tick density, ghost hold/ease timing, nameplate font + gap, number font (and which kinds show a
+  number), and the camera-distance fade/scale range. Size/font/gap edits apply live in play.
 - `AbilityConfig` — one per special ability: type, cooldown, active duration, and the
   per-type tuning (artillery shots/arc/AoE + `recoilImpulse` for the stern-dip kick,
   speed/damage multipliers, pulse count + radial launch pitch, projectile prefab/speed/lifetime).
@@ -376,7 +415,9 @@ prefabs. **Every combatant carries a `Combatant` + `Health`**: the Ship (kind `S
 + `AbilityController` + `ChannelPushback`), the Enemy (kind `Unit`, + `WeaponController`
 + `RouteFollower`), the Turret (kind `Turret`, + `WeaponController`), and the Outpost
 (kind `Structure`, with `Health.despawnOnDeath` off so a destroyed base lingers as a husk
-through the end banner). The Ship's `WeaponController` runs in **broadside mode**: its four
+through the end banner). The Ship and Enemy also carry `DeathEffect`, which turns their death-despawn into a sinking
+wreck (the `Visual` node detaches into a `SinkingHusk`, plus a waterline `SinkSurfaceFx`: foam decal + shadow + bubbles). The Ship's
+`WeaponController` runs in **broadside mode**: its four
 deck cannons each carry a `CannonMount` (turret + barrel muzzle), and the rear double gun
 carries `ArtilleryGunElevation` and hosts the artillery muzzle. The two outposts are placed
 in the scene (`Outpost_Friendly` bottom, `Outpost_Enemy` top), repositioned to the lane mouths
@@ -386,8 +427,8 @@ and given the `MapLayout` so they spawn onto lanes; a `WorldRoot` object carries
 NetworkObject carries `MatchController` (the match lifecycle + combatant registry). The ship's
 `Visual` child carries `BobOnWater`; the ship root carries `ShipWakeDecal` (an HDRP water-decal
 wake, on both the Ship and Enemy prefabs).
-The HUD lives on a `UIDocument` GameObject (with `HudController` + a `PanelSettings`)
-sourcing `Assets/UI/Hud.uxml`. These gameplay objects live in **`Assets/Scenes/Game.unity`**;
+The HUD lives on a `UIDocument` GameObject (with `HudController` + `WorldHealthBarsController`
++ a `PanelSettings`) sourcing `Assets/UI/Hud.uxml`. These gameplay objects live in **`Assets/Scenes/Game.unity`**;
 the persistent `NetworkManager` + `Session` (`SessionManager`) live in
 **`Assets/Scenes/Bootstrap.unity`**, with the **Lobby** screen (a `UIDocument` + `LobbyController`,
 `Assets/UI/Lobby.uxml`) and a still-placeholder **Results** scene alongside.
@@ -413,7 +454,9 @@ EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
 `ShipInput`, `HealthMath`, `ShieldMath`, `AbilityTimers`, `ArcMath`, `AimResolver`,
 `MinimapProjection`, `ChannelFieldMath`, `RouteFollowMath`, `PushbackMath`, `KeelMath`,
 `WaterProbe` (fallback path), `MatchRules`, `TeamColors`, `ColorAssignment`, `RosterMath`,
-`CombatantId`, `PlayerName`, `ScoreTally`, `SeatPlanner`). Run with
+`CombatantId`, `PlayerName`, `ScoreTally`, `SeatPlanner`, `HealthBarMath`, `WorldOverlayProjection`,
+`SinkMath`).
+Run with
 `/unity-test` (Editor closed) or the in-Editor test runner.
 
 ## Not done yet (needs a human / future work)

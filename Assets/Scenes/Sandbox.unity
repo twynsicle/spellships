@@ -11910,6 +11910,7 @@ GameObject:
   - component: {fileID: 756985535}
   - component: {fileID: 756985534}
   - component: {fileID: 756985533}
+  - component: {fileID: 756985536}
   m_Layer: 0
   m_Name: SandboxShip_Player
   m_TagString: Untagged
@@ -11952,6 +11953,7 @@ MonoBehaviour:
   sternOffset: 2
   maxAmplitude: 0
   maxFoam: 10
+  screenMargin: 200
 --- !u!4 &756985535
 Transform:
   m_ObjectHideFlags: 0
@@ -11968,6 +11970,25 @@ Transform:
   - {fileID: 579913634}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &756985536
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 756985532}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: db30e886792041b4ca907ff18fdeaf76, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Spellships::Spellships.Ship.SinkPreview
+  visual: {fileID: 579913634}
+  sinkDuration: 3.5
+  sinkDepth: 6
+  listRoll: 35
+  bowPitch: 18
+  surfaceFxPrefab: {fileID: 7383424459015433658, guid: 467ea4b6cb7eee240815015b5af4d7b9, type: 3}
+  waterY: 0
 --- !u!1001 &758532843
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -13909,6 +13930,7 @@ MonoBehaviour:
   sternOffset: 2
   maxAmplitude: 0
   maxFoam: 10
+  screenMargin: 200
 --- !u!1001 &919987293
 PrefabInstance:
   m_ObjectHideFlags: 0
