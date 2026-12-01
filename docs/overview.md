@@ -7,6 +7,11 @@ manages **positioning** and (later) upgrades.
 This doc is the entry point for the gameplay foundation. Keep it terse and in
 sync with the code (see the sync rule in `CLAUDE.md`).
 
+Beside it: [tooling.md](tooling.md) covers driving the Editor (compile, tests, menu items,
+builds, which scene to work in), and [gotchas/](gotchas/) holds the trap logs by kind of work
+([unity-runtime](gotchas/unity-runtime.md), [netcode](gotchas/netcode.md),
+[rendering](gotchas/rendering.md), [editor-tooling](gotchas/editor-tooling.md)).
+
 ## Aesthetic (gritty northern fjord)
 
 The look is a **gritty northern fantasy fjord** — cold, weathered, and dramatic:
@@ -219,7 +224,7 @@ edit-time and **must be re-run in BOTH `Sandbox` and `Game`** after changing
   are on so ship-wake decals show. Tuned for a denser, icy read — short `absorptionDistance`
   (2.5) and **caustics off** — so the sea floor doesn't show through and make the channel look
   shallow. The **sky / fog / exposure / colour grade** come from the scene's `Sky and Fog Volume`
-  (`SnowMood.asset`, see [Aesthetic](#aesthetic-snowy-winter)), with a directional **sun**.
+  (`SnowMood.asset`, see [Aesthetic](#aesthetic-gritty-northern-fjord)), with a directional **sun**.
 - **Water height for gameplay goes through `WaterProbe`** (`World/WaterProbe`), a thin wrapper
   over HDRP's synchronous CPU query (`WaterSurface.ProjectPointOnWaterSurface`) with a flat
   fallback. Ship bob, wake foam, and water-splash VFX all sample it — there's no separate
@@ -391,6 +396,10 @@ Built on **Netcode for GameObjects** from day one:
 | `Editor/ArtSetup` | Menu `Spellships/Setup/Apply Quaternius Art`: swaps the placeholder primitives on the combatant prefabs for the Quaternius models (each a uniformly scaled `Visual` child; folds the old root scale onto the collider; binds the pirate atlas). Re-runnable; the per-model scale/yaw/offset table is the place to tune placement. |
 | `Editor/VfxSetup` | Menu `Spellships/Setup/Build Impact VFX`: builds the soft particle sprite, the water-spurt/wood-hit particle materials, and their ParticleSystem prefabs from code. Re-runnable and **GUID-stable** (modifies assets in place, never delete+recreate) so dependents like the wakes don't break to magenta. |
 | `Editor/DeathVfxSetup` | Menu `Spellships/Setup/Build Death VFX`: builds the `SinkShadow`/`SinkBubbles` materials and the `SinkSurfaceFx` prefab (foam `WaterDecal` reusing the wake material + dark shadow quad + bubble particles) for `DeathEffect`. Re-runnable and GUID-stable. |
+| `Editor/EditorSceneGuard` | Wraps an editor command that dirties scenes: `Run(caller, body)` refuses over unsaved work or an open prefab stage, then saves what the body dirtied, so no command leaves a scene that raises a save dialog on the next reload. |
+| `Editor/TestFileRunner` | Menus `Spellships/Run EditMode Tests (write results file)` / `Run PlayMode Tests (write results file)`: run a whole test mode and write counts, failures, duration and the slowest tests to `Tools/results/`; `Tools/editor.py test --all` drives them. |
+| `Editor/TimeScaleGuard` | Restores `Time.timeScale` to 1 when Play mode exits, so a run stopped mid-slow-motion or mid-pause does not leave the next session frozen. |
+| `Editor/BuildScript` | `Build()` is the headless StandaloneWindows64 build `Tools/build.ps1` calls; menu `Spellships/Build Player` makes a development build to `Build/` from the open Editor. |
 | `Core/RequireReference` | Helper: fail loud + disable a component when a required serialized reference is unassigned. |
 
 ## Config assets (`Assets/Configs/`)
@@ -476,8 +485,8 @@ EditMode tests cover the pure logic (`NearestTargetFinder`, `SpawnGroupTimer`,
 `WaterProbe` (fallback path), `MatchRules`, `TeamColors`, `ColorAssignment`, `RosterMath`,
 `CombatantId`, `PlayerName`, `ScoreTally`, `SeatPlanner`, `HealthBarMath`, `WorldOverlayProjection`,
 `SinkMath`).
-Run with
-`/unity-test` (Editor closed) or the in-Editor test runner.
+Run them with `/unity-test`: `python Tools/editor.py test <Fixture> …` against the open Editor,
+or `Tools/run-tests.ps1` when it is closed ([tooling.md](tooling.md#tests)).
 
 ## Not done yet (needs a human / future work)
 
