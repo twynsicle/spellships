@@ -12,6 +12,7 @@
     "com.unity.multiplayer.center": "1.0.1",
     "com.unity.multiplayer.playmode": "2.0.2",
     "com.unity.netcode.gameobjects": "2.12.0",
+    "com.unity.pipeline": "1.0.1",
     "com.unity.render-pipelines.high-definition": "17.4.0",
     "com.unity.test-framework": "1.6.0",
     "com.unity.timeline": "1.8.12",
