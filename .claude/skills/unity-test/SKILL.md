@@ -5,24 +5,37 @@ description: Run this Unity project's EditMode and/or PlayMode tests and report 
 
 # Run Unity tests
 
-Runs the project's Unity Test Framework tests via the headless CLI wrapper and reports pass/fail.
+Which tests a change needs is the **Tests** hard rule in `CLAUDE.md`: the fixtures of the code
+touched; the full EditMode suite once per batch, by the agent integrating it, before the commit.
 
-## Prerequisite
-The Unity Editor must be **closed** — `-batchmode` needs an exclusive project lock. The helper (`Tools/_unity-path.ps1`) checks `Temp/UnityLockfile` and aborts with a clear message if the Editor is open. If it's open and you can't close it, use the **Unity MCP test runner** instead (works while the Editor is running) — list MCP tools with ToolSearch for `unity test`.
+## With the Editor open
 
-## Steps
-1. Choose the platform from the request:
-   - Fast logic tests → `EditMode`
-   - Tests needing the runtime/play loop → `PlayMode`
-   - Both → `All`
-2. Run from the repo root:
-   ```powershell
-   Tools/run-tests.ps1 -Platform EditMode    # or PlayMode / All
-   ```
-   If Unity isn't at the default location, pass `-UnityPath 'C:\path\to\Unity.exe'` or set `$env:UNITY_PATH`.
-3. The script prints a per-platform summary (`total/passed/failed/skipped`) and the full name + failure message of each failed test. Raw NUnit XML and the Unity log are under `Tools/results/`.
-4. Report the outcome plainly: how many passed/failed, and the specifics of any failures. If the results file wasn't produced, read `Tools/results/<Platform>.log` to find the underlying error (often a compile failure — run `/unity-validate` first).
+One call each, from the repo root. Each refreshes and compiles first, refuses in Play mode or
+over unsaved work, and prints the counts and every failure:
 
-## Notes
-- A first run after large changes can take a minute (domain reload).
-- Add new tests under `Assets/Tests/EditMode` or `Assets/Tests/PlayMode` so they join the existing test assemblies.
+```bash
+python Tools/editor.py test ArcMathTests SeatPlannerTests     # named EditMode fixtures
+python Tools/editor.py test ExamplePlayModeTest --playmode
+python Tools/editor.py test --all editmode                    # --all playmode is longer
+```
+
+A fixture reported as selecting 0 tests is a wrong name or the wrong mode, not a pass. For one
+method or an assembly, use `unity cmd test run` as
+[docs/tooling.md](../../../docs/tooling.md#raw-unity-cmd) describes.
+
+When the Editor is open but does not answer (someone is in Play mode, or it is unreachable),
+`python Tools/run-core-tests.py <Fixture> …` runs named pure-logic fixtures without it; its
+limits are in [docs/tooling.md](../../../docs/tooling.md#without-the-editor-connection).
+
+## With the Editor closed
+
+Run `Tools/run-tests.ps1 -Platform EditMode` from the repo root. The platform can also be
+`PlayMode` or `All`. Use [the headless filter examples](../../../docs/tooling.md#with-the-editor-closed)
+to select a test, fixture or assembly. Pass `-UnityPath 'C:\path\to\Unity.exe'` or set
+`$env:UNITY_PATH` if needed. The wrapper checks the project lock before launching Unity; an
+agent never closes the Editor to use it. Afterwards, `git restore
+ProjectSettings/ProjectSettings.asset` (a headless run rewrites a scripting define).
+
+Report the mode, selection, pass/fail/skip counts and each failure's test name and message.
+Headless runs write NUnit XML and logs to `Tools/results/`. If the XML is missing, read
+`Tools/results/<Platform>.log` for the underlying error.

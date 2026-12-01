@@ -1,65 +1,75 @@
-#Requires -Version 5.1
-<#
-.SYNOPSIS
-  Runs Unity EditMode and/or PlayMode tests headlessly and summarizes the NUnit results.
-.EXAMPLE
-  Tools/run-tests.ps1 -Platform EditMode
-  Tools/run-tests.ps1 -Platform All
-.NOTES
-  The Unity Editor must be CLOSED (batchmode needs an exclusive project lock).
-#>
-[CmdletBinding()]
+# Run Unity Test Framework tests headlessly and summarise results.
+#   Tools/run-tests.ps1 -Platform EditMode   # or PlayMode / All
+# The Unity Editor must be CLOSED (batchmode needs an exclusive lock). Results -> Tools/results/.
+
 param(
     [ValidateSet('EditMode', 'PlayMode', 'All')]
     [string]$Platform = 'EditMode',
-    [string]$UnityPath
+    [string]$UnityPath,
+    [ValidateScript({ -not [string]::IsNullOrWhiteSpace($_) })]
+    [string]$TestFilter,
+    [ValidateScript({ -not [string]::IsNullOrWhiteSpace($_) })]
+    [string[]]$AssemblyNames
 )
 
-$ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '_unity-path.ps1')
+. "$PSScriptRoot/_unity-path.ps1"
 
-$projectRoot = Split-Path -Parent $PSScriptRoot
 $unity = Resolve-UnityPath -UnityPath $UnityPath
-Assert-EditorClosed -ProjectRoot $projectRoot
-
-$resultsDir = Join-Path $PSScriptRoot 'results'
-New-Item -ItemType Directory -Force -Path $resultsDir | Out-Null
+Assert-EditorClosed
+$results = Get-ResultsDir
+$root = Get-RepoRoot
 
 $platforms = if ($Platform -eq 'All') { @('EditMode', 'PlayMode') } else { @($Platform) }
 $anyFailed = $false
+$matchedTests = 0
+$filterArgs = @()
+if ($TestFilter) { $filterArgs += @('-testFilter', $TestFilter) }
+if ($AssemblyNames) { $filterArgs += @('-assemblyNames', ($AssemblyNames -join ';')) }
 
 foreach ($p in $platforms) {
-    $xml = Join-Path $resultsDir "$p.xml"
-    $log = Join-Path $resultsDir "$p.log"
+    $xml = Join-Path $results "$p.xml"
+    $log = Join-Path $results "$p.log"
     if (Test-Path $xml) { Remove-Item $xml -Force }
 
-    Write-Host "Running $p tests (this can take a minute)..." -ForegroundColor Cyan
-    $exit = Invoke-Unity -Unity $unity -Arguments @(
+    Write-Host "Running $p tests..." -ForegroundColor Cyan
+    $unityArgs = @(
         '-runTests', '-batchmode',
-        '-projectPath', $projectRoot,
+        '-projectPath', $root,
         '-testPlatform', $p,
         '-testResults', $xml,
         '-logFile', $log
     )
+    $exit = Invoke-Unity -UnityPath $unity -UnityArgs ($unityArgs + $filterArgs)
 
-    if (Test-Path $xml) {
-        [xml]$doc = Get-Content $xml
-        $run = $doc.'test-run'
-        Write-Host ("  {0}: total={1} passed={2} failed={3} skipped={4}" -f `
-            $p, $run.total, $run.passed, $run.failed, $run.skipped)
-        if ([int]$run.failed -gt 0) {
-            $anyFailed = $true
-            $doc.SelectNodes("//test-case[@result='Failed']") | ForEach-Object {
-                Write-Host ("  FAILED: {0}" -f $_.fullname) -ForegroundColor Red
-                $msg = $_.SelectSingleNode('failure/message')
-                if ($msg) { Write-Host ("    {0}" -f $msg.InnerText.Trim()) -ForegroundColor Red }
-            }
+    if (-not (Test-Path $xml)) {
+        Write-Host "  ${p}: no results file produced (exit $exit). Likely a compile failure -- check $log (run Tools/compile.ps1)." -ForegroundColor Red
+        $anyFailed = $true
+        continue
+    }
+
+    [xml]$doc = Get-Content $xml
+    $run = $doc.'test-run'
+    $total = [int]$run.total; $passed = [int]$run.passed; $failed = [int]$run.failed; $skipped = [int]$run.skipped
+    $inconclusive = [int]$run.inconclusive
+    $matchedTests += $total
+    $runFailed = $exit -ne 0 -or $failed -gt 0 -or $inconclusive -gt 0
+    $colour = if ($runFailed) { 'Red' } else { 'Green' }
+    Write-Host "  ${p}: total=$total passed=$passed failed=$failed skipped=$skipped inconclusive=$inconclusive (Unity exit $exit)" -ForegroundColor $colour
+
+    if ($runFailed) {
+        $anyFailed = $true
+        $cases = $doc.SelectNodes("//test-case[@result='Failed' or @result='Inconclusive']")
+        foreach ($c in $cases) {
+            Write-Host "    $($c.result): $($c.fullname)" -ForegroundColor Red
+            $msg = $c.SelectSingleNode('failure/message|reason/message').InnerText
+            if ($msg) { Write-Host "      $($msg -replace '\s+', ' ')" -ForegroundColor DarkRed }
         }
     }
-    else {
-        $anyFailed = $true
-        Write-Host "  No results file produced (exit $exit). See log: $log" -ForegroundColor Red
-    }
+}
+
+if ($filterArgs.Count -gt 0 -and $matchedTests -eq 0 -and -not $anyFailed) {
+    Write-Host "No tests matched the supplied filters." -ForegroundColor Red
+    exit 1
 }
 
 if ($anyFailed) { exit 1 } else { Write-Host "All tests passed." -ForegroundColor Green; exit 0 }

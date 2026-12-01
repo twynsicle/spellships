@@ -114,7 +114,16 @@ void PlayExplosion(ParticleSystem particles, AudioClip sound, Vector3 position)
 ### 5. Comments
 
 **When to Comment:**
-- Comments should explain **WHY**, not **WHAT**
+**What a comment must contain — the project's comment convention in `CLAUDE.md` is the
+authority; read it before raising or clearing a comment finding.** Do not restate its rules
+here: a second copy is what goes stale. In summary, it requires a comment to be written for a
+stranger a year from now — the constraint, the mechanism, and what breaks if it is violated —
+and it rejects session narration and change history (which review round found it, which asset
+it was on, how many attempts it took, what the code used to do; that belongs in the commit
+message). It also applies a length test: rationale longer than the code it guards is design
+documentation and belongs in `docs/`, and a comment never cites another file (the doc points at
+the code instead).
+
 - Tricky logic needs clarification
 - Public APIs use XML documentation: `/// <summary>`
 

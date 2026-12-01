@@ -18,13 +18,18 @@ csharp_prefer_braces = true:suggestion
 dotnet_sort_system_directives_first = true
 csharp_style_namespace_declarations = block_scoped:suggestion
 
-[*.{asmdef,json,yml,yaml}]
+[*.{asmdef,json}]
 indent_size = 4
 
-[*.{unity,prefab,asset,mat,meta}]
+[*.{yml,yaml}]
+indent_size = 2
+
+[*.{unity,prefab,asset,mat,meta,controller,anim}]
 # Unity-managed YAML — do not reformat by hand.
 trim_trailing_whitespace = false
 insert_final_newline = false
+indent_style = unset
+indent_size = unset
 
 [*.md]
 trim_trailing_whitespace = false

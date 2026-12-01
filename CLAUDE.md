@@ -1,107 +1,171 @@
 # Spellships — Claude Code project guide
 
-Spellships is an early-stage **Unity 6 (6000.4.10f1)** game using the **Universal Render Pipeline (URP)**, the new **Input System**, and the **multiplayer-center** package. The codebase is young — much of the structure below is scaffolding meant to grow.
+Spellships is an early-stage **Unity 6 (6000.4.10f1)** MOBA-like game where players are ocean-going
+ships: **HDRP** (with the built-in Water System), the new **Input System**, **Netcode for
+GameObjects** for host/client play, and **Multiplayer Play Mode** for local multi-player testing.
+Read [docs/overview.md](docs/overview.md) before touching gameplay; it indexes the scripts, configs,
+prefabs and network wiring. The codebase is young, and much of the structure is meant to grow.
 
 ## Where code lives
 
 | Path | Assembly | Purpose |
 | --- | --- | --- |
-| `Assets/Scripts/` | `Spellships` | Runtime gameplay code (excludes the `Core/` and `Editor/` subfolders). New gameplay scripts go here. |
-| `Assets/Scripts/Core/` | `Spellships.Core` | Pure, Netcode-free logic (math, timers, finders, projection, `Team`, `MatchPhase`/`MatchRules`); no scene/network deps, so it stays unit-testable in isolation. |
-| `Assets/Scripts/Editor/` | `Spellships.Editor` | Editor-only tooling (e.g. `BuildScript.cs`). |
-| `Assets/Tests/EditMode/` | `Spellships.EditMode.Tests` | Fast pure-C# tests (`[Test]`). |
-| `Assets/Tests/PlayMode/` | `Spellships.PlayMode.Tests` | In-runtime tests (`[UnityTest]`). |
-| `Assets/Scenes/` | — | Scenes (`SampleScene.unity`). |
-| `Assets/Settings/` | — | URP render pipeline assets (PC + Mobile). |
-| `Assets/TutorialInfo/` | default | Leftover template content; ignore / safe to remove later. |
+| `Assets/Scripts/` | `Spellships` | Runtime gameplay code outside the two subtrees below, grouped by area (`Ship/`, `Combat/`, `Match/`, `Networking/`, `World/`, `UI/`, …). |
+| `Assets/Scripts/Core/` | `Spellships.Core` | Pure, Netcode-free logic (math, timers, finders, projection, `Team`, `MatchPhase`/`MatchRules`). No scene or network dependencies, so it is unit-testable in isolation. |
+| `Assets/Scripts/Editor/` | `Spellships.Editor` | Editor tooling and menu items under `Spellships/`; `Editor/World/` holds the bakes and scatters. |
+| `Assets/Tests/EditMode/`, `PlayMode/` | `Spellships.*.Tests` | Pure-C# tests (`[Test]`); in-runtime tests (`[UnityTest]`). |
+| `Assets/Scenes/` | — | `Bootstrap` → `Lobby` → `Game` → `Results` (the match loop), plus `Sandbox` and `HudSandbox` for look and HUD work. |
+| `Assets/Configs/`, `Prefabs/`, `Generated/`, `Settings/`, `Art/` | — | ScriptableObject balance data; combatant, world and VFX prefabs; baked terrain and minimap assets; HDRP assets and the mood profile; models and textures. |
+| `Tools/`, `docs/`, `.claude/skills/` | — | CLI helpers; design docs and trap logs; project skills. |
 
-Put new gameplay code under `Assets/Scripts/` so it joins the `Spellships` assembly and is reachable from the test assemblies. Root namespace is `Spellships`.
+New gameplay code goes under `Assets/Scripts/` so it joins the `Spellships` assembly and is reachable
+from the test assemblies. Root namespace is `Spellships`.
+
+## Hard rules
+
+These are the rules whose violation costs hours or someone else's work. They override convenience.
+
+- **Never close, kill or restart the Unity Editor.** Not to free a `-batchmode` lock, not to clear a
+  wedge. Ask the user and wait for a yes.
+- **Never leave a scene or prefab stage dirty.** The next reload raises a modal dialog that blocks
+  the Editor until a person answers it. Save inside the same command that dirtied the scene
+  (`EditorSceneGuard.Run`).
+- **Never hand-edit `.unity`/`.prefab` wiring or `.meta` GUIDs, and never rewrite a scene file that
+  is open in the Editor.** Change them through the live Editor.
+- **Never refresh or recompile while the Editor is in Play mode** (the domain reload breaks the
+  live NGO session), and never wait on Unity without a cap. `Tools/editor.py` (below) does both
+  checks; when one of its waits expires, report what it printed instead of waiting again.
+- **Unity is a single-writer resource.** One agent drives the Editor at a time; parallel agents do
+  file edits only.
+- **Tests: the smallest run that proves the change, and the full suite once per batch.**
+  - A data-only change (art, an asset's values, a config no test reads) runs that data's own
+    rebuild or bake and no tests. Data a test reads counts as code.
+  - A code change runs the fixtures of the code it touched, in one call:
+    `python Tools/editor.py test <Fixture> …`. PlayMode: only fixtures covering the changed behaviour.
+  - The full EditMode suite (`python Tools/editor.py test --all editmode`) runs once per batch,
+    by the agent that integrates the batch, before its commit. A subagent never runs it and a
+    brief never asks for it. When it fails, isolate the failing fixture before running it again.
+- **Commit as you go at known-good checkpoints** (it compiles and the touched fixtures pass), on a
+  `<type>/<slug>` branch; **never to `main`; push or open PRs only when asked.** Stage explicit
+  paths: anything already modified in the working tree is the user's work in progress. Commit
+  before editing any prefab that others nest. Subagents do not commit.
+- **Code review is the user's step, run when the work is finished.** Never start a review or
+  simplifier agent, or a review skill, on your own initiative.
+- **Verification is a final check, never a probe.** Hand a stage of visual work to a reviewer only
+  when you believe it is finished and ready for the user (`/visual-verification`).
+- **No paid generation service without an explicit user request.** Unity AI asset generation
+  (`Unity_AssetGeneration_*`) spends the user's credits.
+- **Shell habits:** run from the repo root with relative paths; `Read`/`Glob`/`Grep` for
+  inspection; no pipes into cmdlets.
+
+## Driving the Editor
+
+```bash
+python Tools/editor.py status                        # idle? Edit mode? unsaved scene or prefab stage?
+python Tools/editor.py refresh                       # import, recompile, wait; prints compile errors
+python Tools/editor.py test <Fixture> [<Fixture>…]   # named fixtures in one call (refreshes first)
+python Tools/editor.py test --all editmode           # the full suite
+python Tools/editor.py menu "Spellships/…" --expect-log "<text>"   # or --expect-file <path>
+python Tools/editor.py eval <file.cs>                # C# in the Editor (no usings; fully qualify)
+python Tools/editor.py delete <Assets/…> [<Assets/…>…]   # each asset with its .meta
+python Tools/editor.py set <asset> <field> <value>   # a serialized field, saved to disk
+python Tools/compile-check.py                        # compile check that does not touch the Editor
+```
+
+Each is one call: it refuses in Play mode or over unsaved work, caps its wait and prints a few
+lines. Use them instead of chaining `unity cmd` steps or Unity MCP calls. A menu item reports
+success even when its method threw, so give `menu` something to check. The headless
+`Tools/*.ps1` wrappers are for when the Editor is already closed. Everything else, including
+which scene to work in and what the Unity MCP is still for, is in [docs/tooling.md](docs/tooling.md).
+
+## Subagents
+
+A subagent starts cold with a large fixed context, and its report lands in yours. Use one for
+work that is independent of yours or would flood your context.
+
+- **One agent per batch** unless the work truly runs in parallel. The agent that makes a change
+  checks it; no separate trace, integrate and fix agents for one small batch.
+- **Put the rules it needs in the brief**: shell habits, what it may edit, that it does not commit,
+  whether it may use the Editor (one agent at a time). It already has this file.
+- **Point at the part, not the file**: a skill, or a doc's heading or line range. Never "in full".
+- **Name the checks it runs**: the fixtures of the code it touches.
+- **Ask for a report you can act on**: what changed, what was run and its result, what failed or
+  was not verified, what needs a decision. Logs, measurements and per-item notes go in
+  `Tools/results/agent-reports/<name>.md`, which the report names.
 
 ## Conventions
 
-- **Data-driven design**: prefer `ScriptableObject` config assets, and JSON/CSV balance files for tuning values, so gameplay numbers are text-editable and diffable rather than buried in scenes/prefabs.
-- Keep `MonoBehaviour` components small and single-purpose.
-- **Validate required serialized references; fail loud, not every frame.** A `[SerializeField]` config/prefab left unassigned `NullReferenceException`s on every `Update`/`FixedUpdate`. Check it once in `OnNetworkSpawn`/`Awake` and `Debug.LogError` + disable the component so the misconfiguration surfaces immediately and obviously. Use the `RequireReference.Missing(this, config)` helper. (Don't half-guard — e.g. guarding `config` in a HUD getter but dereferencing it unguarded in `OnNetworkSpawn` just hides the failure.)
-- **Non-trivial math belongs in a pure `Spellships.Core` class with EditMode tests — write it that way upfront, don't bolt it onto a `MonoBehaviour` and wait for review to catch it.** The moment a component reaches for `Vector3.SignedAngle`/`Quaternion`/trig/clamps/projection/launch-velocity/timing — anything with edge cases like sign flips, angle wraparound, or thresholds — extract the calculation into a static class under `Assets/Scripts/Core/` (no scene/Transform/network deps) and add tests in `Assets/Tests/EditMode/` *in the same change*. The `MonoBehaviour` keeps only the Transform/IO glue and calls the pure function. This is a design default, not a cleanup step: see `ArcMath`, `AimResolver`, `NearestTargetFinder`, `KeelMath`, `PushbackMath`, and `CannonArcMath` (`CannonMount` is the actuator over it). The payoff is the edge cases get tested without a running scene; left inside `Update` they can't be.
-- Match the surrounding code's style; `.editorconfig` at the repo root defines formatting (4-space indent, LF line endings).
-- **Comments explain *why*, for the next maintainer — they don't narrate the change or address a collaborator.** A comment should justify a non-obvious decision or flag a trap in terms that still read correctly a year from now. Do **not** write comments that describe the edit itself or its history ("now lives on X", "replaces the old Y", "used to be Z", "as requested") or that talk to a human reviewer — that context belongs in the commit message/PR, and it rots the moment the history moves on. Put comments on their own line above the code, not at end of line. Delete commented-out code and stale TODOs rather than leaving them.
+- **Data-driven**: `ScriptableObject` configs and JSON/CSV balance files, not numbers buried in
+  scenes or prefabs. Keep `MonoBehaviour`/`NetworkBehaviour` components small and single-purpose.
+- **Validate required serialized references once, fail loud, then disable the component**
+  (`RequireReference.Missing(this, config)` in `OnNetworkSpawn`/`Awake`). Never half-guard a field.
+- **Non-trivial math goes in a pure `Spellships.Core` class with EditMode tests in the same change.**
+  Trig, quaternions, clamps, projection, launch velocity, timing, thresholds: the component keeps
+  only the Transform/IO/network glue. Design default, not a cleanup step (`ArcMath`, `AimResolver`,
+  `KeelMath`, `CannonArcMath` with `CannonMount` as its actuator).
+- **Server-authoritative netcode**; clients send requests, never facts
+  ([docs/gotchas/netcode.md](docs/gotchas/netcode.md)).
+- **Closing the loop is part of the task.** A component or serialized reference counts only once
+  it is present on the *saved* prefab or scene, checked by loading the asset again.
+- **Style**: `.editorconfig` (4-space indent, LF). Match surrounding code.
+- **Comments are for a stranger a year from now.** State the constraint, the mechanism, and what
+  breaks if violated; how the code came to be goes in the commit message. A comment never cites
+  another file (the reference rots): if the rationale outgrows the code it is documentation in
+  `docs/`, which points at the code. Comments sit on their own line above the code. Delete
+  commented-out code and stale TODOs.
+- **A look value a human judges by eye lives on the asset, never in a `const` or a calibration
+  tool.** Seed from code only when the asset does not exist; carry the existing value through rebuilds.
 
-## Unity / NGO gotchas
+## Read before you touch
 
-These are silent traps the compiler and tests won't catch — watch for them when writing code and reviewing PRs:
+The traps live in the files below, under headings by kind of work. Before starting, open the
+matching file and read the sections that cover your task; most entries are pre-emptive and none
+of them error. Where a skill is listed, it replaces reading the long doc beside it.
 
-- **Unity's fake-null doesn't apply through generics.** `UnityEngine.Object` overloads `==`/`!= null` to report destroyed objects as null, but a `== null` check on a `T : class` type parameter (or any non-`Object` static type) compiles to a plain reference comparison and *misses* destroyed objects. Don't rely on `== null` to filter destroyed objects in generic code; check `Object`-typed references directly, or guard before storing them.
-- **`static` mutable state survives "Enter Play Mode" when domain reload is disabled.** Any static collection, cache, event, or singleton carries stale data (including destroyed-object references) into the next Play session. Give it a `[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]` reset that clears it. See `ChannelFieldAuthority` for the pattern.
-- **No per-frame allocations in `Update`/`FixedUpdate` (or other hot paths).** Avoid capturing lambdas (a lambda that closes over a field/`this` allocates a closure every call — cache it as a field once), `GetComponent`/`Find*` calls, and LINQ. Cache component references in `Awake`.
-- **NGO client IDs are monotonic and never reused** across disconnect/reconnect — don't treat `clientId` as a dense 0..N index (e.g. for spawn-slot math). If you need a compact per-player slot, derive it from a server-built plan, not the client id. See `SeatPlanner` (a seat's index within its team is its dense spawn slot) + `ShipSpawnService` for the pattern.
-- **On the host, `IsOwner` is true for server-spawned non-player objects too.** The host is the server, so anything spawned with `Spawn()` (server-owned — e.g. inert AI ships) reports `IsOwner == true` on the host. `IsOwner` alone therefore can't single out *the local player's own* ship. Gate "is this mine to drive / show / follow" on `IsOwner && !IsAi` (via the ship's `ShipAgent`), as `ShipMovementController` and `HudController.FindLocalShip` do — otherwise the camera/HUD can lock onto an AI ship.
-- **Don't shadow an authoritative collection with a hand-maintained counter/flag.** A parallel tally (e.g. an `aliveCount` bumped on spawn and decremented in a death callback) only stays correct if *every* add/remove path updates it — despawn-without-death, scene teardown, and error paths silently desync it, and the bug surfaces far from its cause. Derive the value from the one source of truth instead (e.g. count `TargetRegistry` by team). See `OutpostSpawner.CountAlive`.
+| Before… | Read |
+| --- | --- |
+| Gameplay scripts, configs, prefabs or network wiring | [docs/overview.md](docs/overview.md) |
+| A tool that writes prefabs, scenes, materials or assets; generated or imported art | [docs/gotchas/editor-tooling.md](docs/gotchas/editor-tooling.md) |
+| Runtime C#, UI Toolkit, tests, or config data | [docs/gotchas/unity-runtime.md](docs/gotchas/unity-runtime.md) |
+| Sky, fog, water, lighting, materials, post, captures, judging a render | [docs/gotchas/rendering.md](docs/gotchas/rendering.md) |
+| Netcode for GameObjects or any networked code | [docs/gotchas/netcode.md](docs/gotchas/netcode.md) |
+| Choosing a scene to work in; running a bake or setup menu | [docs/tooling.md](docs/tooling.md#scenes-which-one-to-work-in) |
+| Compiling, running tests, building a player | `/unity-validate`, `/unity-test`, `/unity-build` |
+| Multi-pass visual work or work held to a reference | `/visual-iteration` |
+| Verifying a finished stage of visual work | `/visual-verification` |
+| A playtest or bug batch | `/fix-batch` |
+| Working unattended through a queue | `/afk` |
 
-## HDRP rendering & Volume gotchas
+**Write a lesson down in the session that learns it**, tersely, where the next agent will meet it:
+a trap in the matching gotchas file (the trap and how to avoid it); a command sequence that
+worked in `Tools/editor.py`, [docs/tooling.md](docs/tooling.md) or the skill for that work; a
+correction from the user about how to work in this guide or the matching skill. Memory is for the
+user's preferences and direction, not for how the project's tools behave. Confirm Unity 6, HDRP,
+Input System and Netcode for GameObjects APIs via `context7` before relying on memory.
 
-- **Isolate pipeline-vs-scene rendering bugs with a throwaway scene.** When a rendering feature (sky, fog, reflections, post) misbehaves, the fastest diagnostic is a brand-new empty scene with the minimal setup (camera + light + the one feature) and test there. If it renders correctly in the fresh scene the bug is in your scene/assets, *not* the pipeline — stop before you nuke the Library or regenerate HDRP global settings (both are slow, disruptive, and usually irrelevant). The smallest scene that reproduces (or fails to reproduce) the exact problem is the single highest-value debugging move; purpose-built test scenes for look-and-feel work generally earn their keep.
-- **Building a `VolumeProfile` in script: `profile.Add<T>()` alone does NOT persist — you must also `AssetDatabase.AddObjectToAsset(component, profile)` per component.** `Add<T>()` puts the component in the in-memory `components` list (so it renders this session and even survives a `ForceUpdate` reimport from the in-memory cache — misleadingly), but without `AddObjectToAsset` the component is never written into the `.asset` file, so `SaveAssets` serializes `components: []` and the profile loads **empty on the next editor restart** — silently killing the sky/fog/grade. Always verify the saved YAML actually contains the component objects (grep for `--- !u` count and a populated `components:` list), not just that the loaded asset looks right.
-- **A `VolumeProfile`'s `components:` reference list can also break on an unusual reimport** (e.g. one triggered by deleting/regenerating the HDRP global settings), orphaning sub-objects that remain physically in the file while the profile references only a stale subset — overrides silently stop applying (`components.Count` collapses, `TryGet<T>` returns false, YAML blocks still present). Repair by re-linking: `AssetDatabase.LoadAllAssetsAtPath(path)` → collect every `VolumeComponent` → assign to `profile.components` → `SaveAssets`. Prefer authoring mood/post profiles as clean assets on an in-scene **Sky and Fog Volume** (prefab it for reuse) over the global Default Settings Volume Profile — the standard HDRP setup, and far more robust.
-- **HDRP "no sky / no fog / flat water" is usually ONE bug — sky intensity, not three.** The visual sky, water reflections, and volumetric fog all depend on the sky being bright enough for the camera exposure. An LDR HDRI sky whose intensity is too low for the scene's Fixed Exposure renders black → water has nothing bright to reflect (looks flat) → fog has no light to scatter (invisible). Check `HDRISky` intensity (Exposure/Multiplier) against the scene `Exposure` component *first*. (This project: scene Exposure is Fixed 12; the HDRI sky needs ~exposure 13 to read. Mood lives in `Assets/Settings/SnowMood.asset` on `Assets/Prefabs/SkyAndFogVolume.prefab`.)
-- **`VolumeManager.instance.stack` is NOT the per-camera stack — it lies.** Reading it returns HDRP defaults rather than what a camera actually rendered (e.g. it reports `skyType=0` while the camera renders an HDRI). Don't diagnose volume state from it. Trust the rendered pixels: render the real (or a positioned) camera to a `RenderTexture`, read it back / save a PNG, and inspect that.
-- **Multiple volume profiles silently override each other.** The effective state is composed from the HDRP **Default Settings Volume Profile** (global base) + quality/custom default profiles + every scene `Volume` (by priority). A higher-priority or scene Volume overrides the default; a corrupted or blank one can wipe out what you set elsewhere. When a setting "won't take," enumerate every profile in the stack and their priorities before assuming the code is wrong.
-- **The editor Scene View is not the game.** The Scene View has its own sky/effect toggles and can show a different sky than the game camera — don't trust Scene-View captures for look-and-feel verification. Render the actual game camera to a `RenderTexture` and inspect that.
+## Documentation and task tracking
 
-## Common mistakes (running log)
-
-A growing list of mistakes that have actually bitten us, so we stop repeating them. **When a mistake recurs, add it here** (terse: the trap + how to avoid it). Review this list before finishing a task.
-
-- **Writing a component/asset but never attaching it.** A `MonoBehaviour` that compiles and is referenced by `WaterProbe`/docs can still be *absent from every prefab and scene* — the code does nothing at runtime and nothing flags it (e.g. `BobOnWater` existed and was wired to the water probe, but was on neither ship prefab, so hulls never bobbed). **Closing the loop is part of the task:** after creating or editing a component that is meant to live on a prefab/scene object, verify it is actually present on the *saved asset* (re-load the prefab/scene and check the component list), not just created in memory. The same applies to serialized references — confirm the field is non-null on the saved asset, not only assigned in a transient object.
-
-## Editing rules for agents
-
-- **Safe to edit directly**: C# scripts, UXML/USS, `.asmdef` files, and ScriptableObject `.asset` YAML.
-- **Do NOT hand-edit** scene (`.unity`) / prefab (`.prefab`) wiring or `.meta` GUIDs by hand — the YAML is GUID-linked and easy to corrupt. Use the **Unity MCP** for scene/prefab/component/GameObject work (it talks to the live Editor), or describe the change and leave it for the user.
-- After creating new `.cs`/`.asmdef` files, Unity must import them to generate `.meta` files — see "Validate your changes".
-
-## Scenes — which one to work in
-
-| Scene | Purpose | Has multiplayer/Bootstrap machinery? |
-| --- | --- | --- |
-| `Bootstrap.unity` | Entry point; boots NGO and loads the rest. | Yes |
-| `Lobby` / `Game` / `Results` | The real match loop (host/client, NGO spawns, HUD). | Yes |
-| `Sandbox.unity` | A plain, single-scene world for iterating on **look-and-feel**. | **No** |
-| `HudSandbox.unity` | A plain scene for iterating on the **on-screen HUD / controls** (a ship + the HUD with dummy data via `HudPreviewPopulator`). | **No** |
-
-- **For HUD / on-screen-UI work, use `HudSandbox`, not the lobby→game flow.** It shows the HUD over a ship with no netcode; `HudPreviewPopulator` (`[ExecuteAlways]`) fills the ability slots / speed / minimap with dummy data, so the HUD renders in the Game view *at edit time* — open the scene and look, no Play needed. **Capturing the HUD programmatically does not work here:** a UI Toolkit screen-overlay panel is composited outside the camera, and rendering it to an offscreen `RenderTexture` (clone PanelSettings → `targetTexture` → read back) comes back blank under HDRP. `Camera.Capture` won't include it either. Verify the HUD with a real GameView screenshot.
-- **For look-and-feel work — sky, fog/mist, terrain colour, props, water, lighting, post — work in `Sandbox`, not `Game`.** It opens and renders directly with no Bootstrap → NGO → in-scene-spawn machinery, so the active scene stays put, cameras exist at edit time, and Scene-view/`Camera.Capture` shots are truthful. Driving these through `Game` means fighting scene reverts to Bootstrap and play-mode-only cameras for no benefit.
-- **Sandbox can drift out of date** vs. `Game` (it shares the data-driven bakes but is a separate scene asset). When you change a world bake or the mood, **re-run the editor bakes in Sandbox and `Game` both** (`Spellships/Bake Terrain From MapLayout`, `Scatter Decoration`, `Scatter Shore Mist`) so they don't diverge — the mood itself lives on the HDRP **default volume profile** (`Assets/HDRPDefaultResources/DefaultSettingsVolumeProfile.asset`), which is global and applies to every scene at once.
-
-## Build, test, validate
-
-CLI helpers live in `Tools/` (PowerShell). **The Unity Editor must be CLOSED** when running these — `-batchmode` needs an exclusive lock on the project. If the Editor is open, either close it or use the **Unity MCP test runner** instead.
-
-```powershell
-Tools/run-tests.ps1 -Platform EditMode    # or PlayMode, or All
-Tools/compile.ps1                         # force a compile, capture errors
-Tools/build.ps1                           # headless StandaloneWindows64 build -> Build/
-```
-
-Results/logs are written to `Tools/results/` (gitignored). Tests output NUnit XML.
-
-Prefer the project skills as the entry points:
-- **`/unity-test`** — run tests and report pass/fail with failing test details.
-- **`/unity-validate`** — quick "does it compile + console errors?" check. Run after edits before claiming success.
-- **`/unity-build`** — produce a player build.
-
-## Documentation
-
-- **Gameplay design docs live in `docs/`.** Start with [`docs/overview.md`](docs/overview.md) — read it before touching gameplay scripts, configs, or network wiring. Keep entries terse; the design docs are expected to grow (upgrades, ship types, etc.).
-- **Keep docs and code in sync (both ways).** When you change gameplay scripts, config assets, prefabs, or network wiring, update `docs/overview.md` in the *same* change — keep the script/config indexes accurate. When a doc and the code disagree, treat it as a bug to reconcile, not noise.
-- Use the **`context7` MCP** for current Unity 6 / package API docs before relying on memory — Unity 6 APIs and package versions move faster than training data.
-
-## MCP servers
-
-`.mcp.json` at the repo root declares the project's expected MCP servers; Claude Code will prompt to approve them on first run.
-
-- **`context7`** — fetches up-to-date library/API docs. Runs via `npx @upstash/context7-mcp@latest`, so Node.js must be on PATH.
-- **`unity-mcp`** — talks to the live Unity Editor for scene/prefab/GameObject work and the in-Editor test runner. Resolves to `%USERPROFILE%\.unity\relay\relay_win.exe`, which Unity installs when the Unity MCP package is enabled in the Editor. Windows-only as written; Mac/Linux users will need to swap to the platform-appropriate relay binary.
+- Design docs live in [docs/](docs/); [docs/overview.md](docs/overview.md) is the entry point. Keep
+  docs and code in sync **both ways** in the same change; a disagreement is a bug to reconcile.
+- **Docs are timeless.** A doc describes the current state of a system and the constraints on
+  changing it. No review-pass narration, phase logs, dated handoffs or before/after comparisons:
+  fold surviving rules and measurements into the living doc and delete the rest.
+- **A review handoff says** what to review now, which questions the pass decides, what changed,
+  what is unresolved, and whether it is an intermediate pass or an end-state candidate.
+- **The project has no issue tracker.** Open work is the *Not done yet* list in
+  [docs/overview.md](docs/overview.md#not-done-yet-needs-a-human--future-work); keep it current
+  and never leave a TODO comment in its place.
+- **Something you find while you are already in the code is yours to fix**: a commit on the branch
+  you are on, with the reason in its message. Add it to *Not done yet* instead only when you cannot
+  do it now, and say which reason applies: the decision is the user's, it wants its own review, the
+  branch has no business touching it, it would bury the change under review, or it needs an Editor
+  or playtest you do not have. Say in your reply that you deferred it and why, and carry the
+  measurements into the entry.
+- Housekeeping (agent config, docs, tooling, small cleanups) goes straight to a `<type>/<slug>`
+  branch.
 
 ## What needs a human
 
-Agents are strong on C#, UXML/USS, editor tooling, tests, and ScriptableObject data. They are **not** a substitute for human judgement on game-feel, animation, VFX, lighting, and visual layout / "is it fun". Flag those for the user rather than claiming them done.
+Agents are strong on C#, UXML/USS, editor tooling, tests and data. They are not a substitute for
+human judgement on game-feel, animation, VFX, lighting, layout, audio and "is it fun". Flag those,
+and steering/collision/feel questions, for the user rather than claiming them done.

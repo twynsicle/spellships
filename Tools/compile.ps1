@@ -1,43 +1,40 @@
-#Requires -Version 5.1
-<#
-.SYNOPSIS
-  Forces Unity to import/compile the project headlessly and surfaces compiler errors.
-.NOTES
-  The Unity Editor must be CLOSED. Use this as a fast "does it still compile?" check after edits.
-#>
-[CmdletBinding()]
+# Force Unity to import/compile and report any C# compiler errors.
+#   Tools/compile.ps1
+# The Unity Editor must be CLOSED (batchmode needs an exclusive lock). Log -> Tools/results/compile.log.
+
 param([string]$UnityPath)
 
-$ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '_unity-path.ps1')
+. "$PSScriptRoot/_unity-path.ps1"
 
-$projectRoot = Split-Path -Parent $PSScriptRoot
 $unity = Resolve-UnityPath -UnityPath $UnityPath
-Assert-EditorClosed -ProjectRoot $projectRoot
+Assert-EditorClosed
+$results = Get-ResultsDir
+$root = Get-RepoRoot
+$log = Join-Path $results 'compile.log'
+if (Test-Path $log) { Remove-Item $log -Force }
 
-$resultsDir = Join-Path $PSScriptRoot 'results'
-New-Item -ItemType Directory -Force -Path $resultsDir | Out-Null
-$log = Join-Path $resultsDir 'compile.log'
-
-Write-Host "Compiling project headlessly..." -ForegroundColor Cyan
-$exit = Invoke-Unity -Unity $unity -Arguments @(
-    '-batchmode', '-quit',
-    '-projectPath', $projectRoot,
-    '-logFile', $log
+Write-Host "Compiling project (importing + script compilation)..." -ForegroundColor Cyan
+# Opening the project in batchmode triggers an asset import + script compilation; -quit exits after.
+$exit = Invoke-Unity -UnityPath $unity -UnityArgs @(
+    '-batchmode', '-quit', '-projectPath', $root, '-logFile', $log
 )
 
-# Surface compiler diagnostics from the log regardless of exit code.
-$errors = Select-String -Path $log -Pattern ': error CS', 'Compilation failed' -SimpleMatch -ErrorAction SilentlyContinue
-if ($errors) {
-    Write-Host "Compiler errors:" -ForegroundColor Red
-    $errors | ForEach-Object { Write-Host ("  " + $_.Line) -ForegroundColor Red }
+if (-not (Test-Path $log)) {
+    Write-Host "No log produced (exit $exit). Check the Unity install / path." -ForegroundColor Red
+    exit 1
+}
+
+$errors = Select-String -Path $log -Pattern 'error CS\d+' | ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique
+if ($errors.Count -gt 0) {
+    Write-Host "Compilation FAILED -- $($errors.Count) error line(s):" -ForegroundColor Red
+    $errors | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
     exit 1
 }
 
 if ($exit -ne 0) {
-    Write-Host "Unity exited with code $exit. See log: $log" -ForegroundColor Red
+    Write-Host "Unity exited $exit but no 'error CS' lines were found. Inspect $log." -ForegroundColor Yellow
     exit $exit
 }
 
-Write-Host "Compiled with no errors." -ForegroundColor Green
+Write-Host "Compile clean (no 'error CS' lines)." -ForegroundColor Green
 exit 0
