@@ -107,10 +107,28 @@ InitTestScene*.unity*
 # Auto-generated scenes by play mode tests
 /[Aa]ssets/[Ii]nit[Tt]est[Ss]cene*.unity*
 
-# Claude Code / Unity tooling outputs (test results, headless logs).
-# Note: .claude/settings.json, .mcp.json, CLAUDE.md, .editorconfig and Tools/*.ps1
+# Agent tooling output (test/compile/build logs, NUnit XML, subagent reports).
+# Note: .claude/settings.json, .mcp.json, CLAUDE.md, .editorconfig and the Tools/ scripts
 # are intentionally tracked and shared via the repo.
-/Tools/results/
+/[Tt]ools/[Rr]esults/
+
+# Agent game-camera captures (one place to eyeball renders; not committed). At the repo
+# root rather than under Assets/ so Unity does not import them.
+/[Cc]aptures/
+
+# Claude Code per-user local settings (machine-specific permissions); shared config lives
+# in .claude/settings.json.
+.claude/settings.local.json
+
+# Temporary visual-iteration state. Durable decisions belong in docs; active task state is
+# local operational memory and is removed before branch handoff.
+/.agent-state/
+
+# Python tooling bytecode.
+Tools/**/__pycache__/
+
+# Nested agent worktrees are separate checkouts, never content of this repo.
+.claude/worktrees/
 
 # Unity AI asset-generation scratch cache (raw model outputs keyed by GUID; the
 # imported results live under Assets/ and are tracked there).

@@ -20,6 +20,9 @@
             "mcp__context7__*"
         ]
     },
+    "enabledPlugins": {
+        "playwright@claude-plugins-official": false
+    },
     "enabledMcpjsonServers": [
         "context7",
         "unity-mcp"
