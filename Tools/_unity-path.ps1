@@ -1,54 +1,81 @@
-# Shared helpers for the Tools/*.ps1 Unity CLI wrappers. Dot-source this file.
+# Shared helpers for the Tools/*.ps1 Unity CLI wrappers. Dot-source this:  . "$PSScriptRoot/_unity-path.ps1"
 
-# Resolves the Unity 6000.4.10f1 editor executable.
-# Precedence: explicit -UnityPath arg > $env:UNITY_PATH > default Unity Hub install location.
+$ErrorActionPreference = 'Stop'
+
+# Repo root is the parent of this Tools/ folder.
+$script:RepoRoot = (Resolve-Path "$PSScriptRoot/..").Path
+$script:ResultsDir = Join-Path $PSScriptRoot 'results'
+
+function Get-RepoRoot { $script:RepoRoot }
+
+function Get-ResultsDir {
+    if (-not (Test-Path $script:ResultsDir)) {
+        New-Item -ItemType Directory -Path $script:ResultsDir -Force | Out-Null
+    }
+    $script:ResultsDir
+}
+
+# Resolve the Unity editor exe: explicit -UnityPath, then $env:UNITY_PATH, then the default Hub
+# location for the version in ProjectSettings/ProjectVersion.txt.
 function Resolve-UnityPath {
     param([string]$UnityPath)
 
-    $candidates = @()
-    if ($UnityPath)            { $candidates += $UnityPath }
-    if ($env:UNITY_PATH)       { $candidates += $env:UNITY_PATH }
-    $candidates += 'C:\Program Files\Unity\Hub\Editor\6000.4.10f1\Editor\Unity.exe'
-
-    foreach ($c in $candidates) {
-        if ($c -and (Test-Path $c)) { return (Resolve-Path $c).Path }
+    if ($UnityPath) {
+        if (-not (Test-Path $UnityPath)) { throw "Unity not found at -UnityPath '$UnityPath'." }
+        return $UnityPath
+    }
+    if ($env:UNITY_PATH) {
+        if (-not (Test-Path $env:UNITY_PATH)) { throw "Unity not found at `$env:UNITY_PATH '$($env:UNITY_PATH)'." }
+        return $env:UNITY_PATH
     }
 
-    throw @"
-Could not find the Unity editor executable. Tried:
-$([string]::Join("`n", ($candidates | ForEach-Object { "  $_" })))
+    $versionFile = Join-Path $script:RepoRoot 'ProjectSettings/ProjectVersion.txt'
+    $version = $null
+    if (Test-Path $versionFile) {
+        $line = Select-String -Path $versionFile -Pattern '^m_EditorVersion:\s*(.+)$' | Select-Object -First 1
+        if ($line) { $version = $line.Matches[0].Groups[1].Value.Trim() }
+    }
+    if (-not $version) { throw "Could not read editor version from $versionFile. Pass -UnityPath or set `$env:UNITY_PATH." }
 
-Fix one of:
-  - Pass -UnityPath 'C:\path\to\Unity.exe'
-  - Set `$env:UNITY_PATH = 'C:\path\to\Unity.exe'
-  - Install Unity 6000.4.10f1 to the default Hub location.
-"@
+    $default = "C:/Program Files/Unity/Hub/Editor/$version/Editor/Unity.exe"
+    if (-not (Test-Path $default)) {
+        throw "Unity $version not found at '$default'. Pass -UnityPath or set `$env:UNITY_PATH."
+    }
+    $default
 }
 
-# Launches Unity and BLOCKS until it exits, returning the real process exit code.
-# This is required because Unity.exe is a GUI-subsystem executable: calling it with the
-# call operator (`& $unity ...`) does NOT wait — PowerShell returns immediately, $LASTEXITCODE
-# is empty, and any results file is checked before Unity has finished. Start-Process -Wait fixes that.
+# -batchmode needs an exclusive lock; refuse to run while the Editor holds Temp/UnityLockfile.
+function Assert-EditorClosed {
+    $lock = Join-Path $script:RepoRoot 'Temp/UnityLockfile'
+    if (Test-Path $lock) {
+        $stream = $null
+        try {
+            # If we can open it exclusively, the Editor isn't actually holding it (stale lock).
+            $stream = [System.IO.File]::Open($lock, 'Open', 'ReadWrite', 'None')
+        }
+        catch {
+            throw "The Unity Editor appears to be open (Temp/UnityLockfile is locked). Ask the user to close it, or drive the open Editor with: python Tools/editor.py (see docs/tooling.md)."
+        }
+        finally {
+            if ($stream) { $stream.Close() }
+        }
+    }
+}
+
+# Run Unity in batchmode, streaming nothing (use the -logFile). Returns the process exit code.
+# Unity.exe is a GUI-subsystem executable: the call operator (& $unity ...) returns at once with
+# no exit code, so a results file would be read before Unity had written it. -Wait blocks.
 function Invoke-Unity {
     param(
-        [Parameter(Mandatory)][string]$Unity,
-        [Parameter(Mandatory)][string[]]$Arguments
+        [Parameter(Mandatory)] [string]$UnityPath,
+        [Parameter(Mandatory)] [string[]]$UnityArgs
     )
-    $proc = Start-Process -FilePath $Unity -ArgumentList $Arguments -Wait -PassThru -NoNewWindow
+    # Start-Process -ArgumentList does not quote array elements that contain spaces, so a checkout
+    # under a path with a space gets split and corrupts -projectPath/-logFile. Build one command
+    # line, quoting any argument with whitespace, so each argument reaches Unity intact.
+    $line = ($UnityArgs | ForEach-Object {
+        if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ }
+    }) -join ' '
+    $proc = Start-Process -FilePath $UnityPath -ArgumentList $line -PassThru -Wait -NoNewWindow
     return $proc.ExitCode
-}
-
-# Fails fast if the Unity Editor appears to have the project open (-batchmode needs an exclusive lock).
-function Assert-EditorClosed {
-    param([Parameter(Mandatory)][string]$ProjectRoot)
-
-    $lockFile = Join-Path $ProjectRoot 'Temp\UnityLockfile'
-    if (Test-Path $lockFile) {
-        throw @"
-The Unity Editor appears to be open on this project (Temp\UnityLockfile exists).
-Batchmode commands need an exclusive lock. Either:
-  - Close the Unity Editor and re-run, or
-  - Use the Unity MCP test runner instead (works while the Editor is open).
-"@
-    }
 }
