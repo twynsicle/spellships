@@ -78,10 +78,10 @@ The six dimensions:
 | Dimension | Lens |
 | --- | --- |
 | **Style & idiom** | Applies the `unity-code-review` skill's rubric (its SKILL.md is the canonical style ruleset). |
-| **Unity/NGO gotchas** | The silent traps in `CLAUDE.md` (fake-null via generics, domain-reload statics, per-frame allocs, NGO id density, host `IsOwner`, shadowed tallies, `RequireReference`). |
+| **Unity/NGO gotchas** | The silent traps in `docs/gotchas/` (fake-null via generics, domain-reload statics, per-frame allocs, NGO id density, host `IsOwner`, shadowed tallies, `RequireReference`). |
 | **Architecture & reusability** | Right abstractions, no needless duplication, data-driven SOs, SRP, the math→`Core`+tests rule, not hemming in future work. |
 | **Test coverage** | Is testable/pure logic extracted and covered; EditMode vs PlayMode fit; edge cases. |
-| **Documentation sync** | `docs/overview.md` indexes and comments match the code; comment rot; new traps logged in `CLAUDE.md`. |
+| **Documentation & comments** | `docs/` matches the code; new traps logged in the matching `docs/gotchas/` file; and every comment in the diff judged against `CLAUDE.md`'s comment convention — session narration, change history, rot, oversized rationale. |
 | **Correctness & silent failures** | Real bugs, swallowed errors, NGO authority/replication misuse, and the prefab closed-loop trap. |
 
 Keep the same parallel set even on small diffs — a dimension with nothing to say returns "No
@@ -122,13 +122,13 @@ End by offering next steps (e.g. apply a specific fix, or post findings to the P
 
 - This skill is read-only. If the user wants the fixes applied, do that as a separate, explicit step
   after they've seen the report.
-- **Unity is a single-writer resource — never let parallel agents touch it.** There's one Unity MCP
-  connection, and headless `Tools/compile.ps1`/`run-tests.ps1` need an exclusive project lock (Editor
-  closed). The review reviewers are already read-only, so they're safe to run in parallel. But when you
-  fan out *fix* subagents, each must do pure file edits only (Read/Edit/Grep/git) and **must not** run
-  Unity MCP commands or batchmode — concurrent agents will contend over the one connection/lock and
-  fail. Validate **once, in the orchestrator**, after all fixes land: close the Editor (or re-approve
-  the MCP), then run the compile + EditMode tests serially. Tell each fix agent this explicitly.
+- **Unity is a single-writer resource.** Reviewers are read-only, so they can inspect the diff and
+  saved evidence in parallel. If the user also requests fixes, follow
+  [fix-batch](../fix-batch/SKILL.md) to give the live Editor to one agent at a time, and tell each
+  fix agent explicitly whether it may use it. The coordinator selects the combined verification
+  scope from the actual changes, reuses the fix agents' focused results, and runs the full EditMode
+  suite once after integrating (`python Tools/editor.py test --all editmode`). Nobody closes the
+  Editor to run the headless scripts.
 - The standalone `/unity-code-review` still exists for a quick style-only pass; `deep-review` is the
   full sweep that includes it.
 - If `gh` isn't authenticated for a PR URL, say so and offer the local-branch path instead.

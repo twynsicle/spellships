@@ -46,10 +46,13 @@ skill is the single source of truth for style; this dimension is its application
 Layer on the project's own conventions from `CLAUDE.md`:
 
 - Matches surrounding style; `.editorconfig` (4-space indent, LF endings).
-- Comments explain **why**, on their own line above the code — never end-of-line, never narrating the
-  edit/history ("now lives on X", "used to be Y", "as requested"), never addressed to a reviewer.
+- Comment **placement** is yours: on their own line above the code, never end-of-line. Comment
+  **content** — narration, change history, rot, bloat — belongs to the documentation dimension; leave
+  it to them rather than filing it twice.
 - No commented-out code, no stale TODOs.
-- Root namespace `Spellships`; new gameplay code under `Assets/Scripts/` (the `Spellships` assembly).
+- Root namespace `Spellships`; new code lands in the folder and assembly that `CLAUDE.md`'s *Where
+  code lives* table names for it; pure logic under `Assets/Scripts/Core/` (the `Spellships.Core`
+  assembly).
 
 Don't re-litigate things the other dimensions own (test coverage, doc sync, deep correctness) — stay
 on readability, naming, idiom, and structure. Per-frame allocation / hot-path perf is *also* a named
@@ -61,9 +64,10 @@ stepping on the other lens — synthesis merges duplicates, but a missed finding
 
 ## Unity / NGO gotchas
 
-Check the change against the silent traps in `CLAUDE.md` (the **Unity / NGO gotchas**, **HDRP
-rendering**, and **Common mistakes** sections) — these are the bugs the compiler and tests won't
-catch. Go through each that the diff could plausibly hit:
+Check the change against the silent traps in `docs/gotchas/` (`unity-runtime.md` for engine, C#,
+test and data traps, `netcode.md` for NGO, `rendering.md` for HDRP/lighting/captures,
+`editor-tooling.md` for prefab/scene/asset writers) and the conventions in `CLAUDE.md` — these are
+the bugs the compiler and tests won't catch. Go through each that the diff could plausibly hit:
 
 - **Fake-null through generics.** `== null` on a `T : class` / non-`UnityEngine.Object` static type is
   a plain reference compare and misses destroyed objects. Flag any generic code relying on it.
@@ -82,7 +86,12 @@ catch. Go through each that the diff could plausibly hit:
 - **Unvalidated serialized references.** A `[SerializeField]` config/prefab left unassigned NREs every
   frame. It should be checked once in `OnNetworkSpawn`/`Awake` via `RequireReference.Missing(this, x)`
   and the component disabled — not half-guarded (guarded in one getter, dereferenced unguarded elsewhere).
-- **No recompile during Play mode**, and the HDRP/Volume traps **if** the diff touches rendering/volumes.
+- **No recompile during Play mode**, and the HDRP/Volume traps **if** the diff touches
+  rendering/volumes (Scene View ≠ game camera; multiple Volumes override by priority;
+  `profile.Add<T>()` without `AddObjectToAsset` does not persist).
+- **Editor-tool traps if the diff adds or changes an asset builder**: delete-and-recreate breaks GUID
+  references (edit in place), a scene left dirty raises a modal later (`EditorSceneGuard`), and a look
+  value in a `const` is discarded by the next rebuild (`docs/gotchas/editor-tooling.md`).
 
 Authority/replication correctness is owned by the correctness dimension — here, stay on these named
 Unity/NGO traps.
@@ -149,21 +158,58 @@ try to run it yourself.
 
 ---
 
-## Documentation sync
+## Documentation & comments
 
-`docs/overview.md` is a living design doc with **indexes that must track the code** (script table,
-config/ScriptableObject list, prefab wiring, scene list). `CLAUDE.md` carries the conventions and a
-running log of traps. Check the change keeps both honest:
+`docs/` holds living design docs (`overview.md` is the entry point, with **indexes that must track
+the code**: script table, config/ScriptableObject list, prefab wiring, scene list); `CLAUDE.md`
+carries the hard rules and conventions, and the trap logs live under `docs/gotchas/`. You own
+**both** the docs and the comments in the diff — the style dimension defers comment content to you,
+so don't assume someone else is covering it.
 
-- **Script/config/prefab indexes.** Did the diff add/rename/remove a script, config asset, prefab, or
-  scene, or change network wiring, without updating the matching `docs/overview.md` entry? Did it
-  change behaviour a doc entry describes, leaving the doc now wrong? Per `CLAUDE.md`, docs and code
-  move together and a doc/code disagreement is a bug to reconcile.
-- **Comments as docs.** New/edited comments should explain *why* and still read correctly a year out —
-  not narrate the edit or its history, not address a reviewer. Flag comment rot: a comment that now
-  contradicts the code it sits on.
-- **New recurring trap?** If the change fixes (or risks) a mistake that's bitten the project before,
-  the **Common mistakes** log in `CLAUDE.md` may deserve an entry — note it.
+- **Docs track the code.** Did the diff add/rename/remove a script, config asset, prefab, or scene, or
+  change network wiring or a system's behaviour, without updating the matching `docs/` entry (and its
+  row in the `overview.md` indexes)? A doc/code disagreement is a bug to reconcile, per `CLAUDE.md`.
+- **Docs must be timeless — this is a hard rule, and a violation is Important, not Minor.** A doc
+  describes the current state of a system and the constraints on changing it. Flag any added or
+  edited doc that records a single point in time: review-pass narration ("pass 7 reduced…",
+  "awaits acceptance"), phase or status logs, dated handoffs, before/after comparison pages, or a
+  whole new file whose subject is one review, one batch or one proof. The remedy is to fold the
+  surviving rules and measurements into the living doc for that system and delete the rest; git
+  history is the archive. Also flag a doc that stays in place after the thing it describes was
+  deleted or superseded (a scene, a tool, a menu item).
+- **New recurring trap?** If the change fixes (or risks) a mistake that's bitten the project before, the
+  matching file under `docs/gotchas/` (`editor-tooling`, `unity-runtime`, `rendering`, `netcode`)
+  may deserve an entry — note it. A trap added to `CLAUDE.md` instead is a finding.
+
+### Comment quality (read `CLAUDE.md`'s comment convention first, then apply it line by line)
+
+The recurring failure here is not missing comments — it's comments that captured the *conversation
+that produced the change* instead of the durable rule, and are now stranded in the code. They read as
+thorough, which is why they survive review. Go through every added or edited comment and docstring in
+the diff and classify it:
+
+- **Session narration** — an incident, a review round, an attempt count, a named asset that failed, a
+  "we/I" story, an explanation aimed at whoever requested the change. *"review round 7"*, *"got this
+  wrong three times in one night"*, *"the first version put the bar under the hull"*. **Important**
+  when it's the comment's whole substance: quote it and supply the rewritten rule (constraint →
+  mechanism → what breaks), or say to delete it where the surviving sentence already carries the
+  content.
+- **Change history** — *"now lives on X"*, *"replaces the old Y"*, *"renamed from Z"*, *"as
+  requested"*, *"v2/v3"*. **Minor** to delete; git already records it, and the comment starts lying the
+  moment the history moves on.
+- **Comment rot** — the comment contradicts the code it sits above, or cites a symbol, file or flag
+  that has since been renamed or removed. **Important**; this one actively misleads, and a cross-file
+  citation is the most fragile kind. Prefer "the rule is X" over "see `other_file`".
+- **Restating the code** — a comment that says what the next line plainly says. **Minor**.
+- **Oversized rationale** — the *why* runs materially longer than the code it guards. That's design
+  documentation living in the wrong file: **Minor**, with a pointer to the `docs/` page it belongs in
+  and a one-line summary to leave behind.
+
+Judge every comment by the test in `CLAUDE.md`: **could someone who never saw the conversation have
+written it, and will it still be true once this work is forgotten?** Keep the finding, drop the
+incident — and don't strip a comment that is genuinely load-bearing just because it is long or names a
+concrete case. A symptom a maintainer can recognise ("the symptom is a hull floating off the swell")
+is durable; the story of when it happened to us is not.
 - **Accuracy over prose.** You're checking that the docs are *true*, not that they're eloquent. A
   missing index row or a stale claim is Important; wording nits are Minor at most.
 
