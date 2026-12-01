@@ -46,7 +46,10 @@ from an eval).
 
 "No reachable Editor" means no Editor with the `com.unity.pipeline` package has this project
 open: the Editor is closed, still starting, or has not resolved the package yet (it resolves
-when its window next has focus).
+when its window next has focus). An Editor that was already open when the package was added to
+`Packages/manifest.json` can instead answer "compiling or reloading" on every call, which the
+helper prints as `busy`: if `Packages/packages-lock.json` does not list `com.unity.pipeline`,
+that is the cause, and the fix is the same.
 
 ## Tests
 
